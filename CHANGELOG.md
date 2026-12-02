@@ -1,5 +1,6 @@
 ## Free Unit Frames 0.11.0
 
+- Fix: the options preview no longer stops with an error when a sample text uses a value the game keeps hidden ("attempt to compare a secret string value").
 - New role icon (tank, healer, damage) on group frames: Indicators tab, "Role". On by default for Party and Raid, can be turned on for any frame.
 - Fix: inviting someone while in combat no longer leaves the party frames hidden until the fight ends. Group frames are now created ahead of time, out of combat.
 - New layout preset "FreeUI": sizes, places, colours, texts, auras, castbars and icons of every frame, like the ElvUI profile FreeUI Main 4.27 (General tab > Layout presets, or /fuf preset freeui). It replaces the settings of the current profile: make a new profile first to keep yours.

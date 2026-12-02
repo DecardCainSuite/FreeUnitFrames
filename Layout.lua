@@ -1111,6 +1111,8 @@ function ns.EvalTagString(fmt, d)
                 if ok then val = r end
             end
         end
+        -- a secret value (the game hides some numbers) cannot be compared or joined by addon code: no sample then
+        if val ~= nil and oUF.NotSecretValue and not oUF:NotSecretValue(val) then return "" end
         if val == nil or val == "" then return "" end
         return (prefix or "") .. val .. (suffix or "")
     end))
