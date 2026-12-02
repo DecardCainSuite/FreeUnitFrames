@@ -221,6 +221,30 @@ local function TestAttributes(header, key)
     end
 end
 
+-- The game's group header makes a child frame only when a member first shows up. If that happens in combat,
+-- oUF cannot finish setting the frame up (protected calls are refused) and the group stays hidden until combat
+-- ends. So every child is made out of combat ahead of time: the header briefly shows all its slots (same trick
+-- as test mode), then TestAttributes / SetVisibility give it back its normal rules in the same update.
+local function HeaderSlots(key)
+    if key == "raid" then
+        local g = ns.Unit(key).group
+        return math.min(40, (tonumber(g.unitsPerGroup) or 5) * (tonumber(g.numGroups) or 8))
+    end
+    return 5
+end
+
+local function PrecreateChildren(header, key)
+    if InCombatLockdown() or testMode or not ns.Unit(key).enable then return end
+    local n = HeaderSlots(key)
+    if select("#", header:GetChildren()) >= n then return end
+    header:SetAttribute("startingIndex", -(n - 1))
+    header:SetAttribute("showSolo", true)
+    header:SetAttribute("showParty", true)
+    header:SetAttribute("showRaid", true)
+    header:SetVisibility("custom show")
+    header:Show()
+end
+
 local function SpawnHeader(key)
     local cfg = ns.Unit(key)
     local attrs = {
@@ -319,6 +343,7 @@ function ns.UpdateUnit(key)
     local obj = objects[key]
     if key == "party" or key == "raid" then
         ApplyHeaderAttributes(obj, key)
+        PrecreateChildren(obj, key)
         TestAttributes(obj, key)
         obj:SetVisibility(HeaderVisibility(key))
     elseif key == "boss" then

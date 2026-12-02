@@ -22,6 +22,7 @@ Libs\oUF\oUF.xml
 
 Defaults.lua
 Core.lua
+Presets.lua
 Layout.lua
 Combo.lua
 Happiness.lua

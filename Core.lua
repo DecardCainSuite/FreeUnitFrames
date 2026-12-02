@@ -142,6 +142,7 @@ local BASE = {
     debuffs = auras(false, 26, 7, 1, "TOP", "RIGHT", "UP", 0, 2, "all"),
     raidIcon  = { enable = true, size = 18, point = "TOP", x = 0, y = 8 },
     leader    = { enable = true, size = 14, point = "TOPLEFT", x = 2, y = 8 },
+    role      = { enable = false, size = 14, point = "TOPRIGHT", x = -2, y = 8 },   -- group role (tank / healer / damage)
     combat    = { enable = false, size = 18, point = "CENTER", x = 0, y = 0 },
     resting   = { enable = false, size = 18, point = "TOPLEFT", x = -6, y = 8 },
     readyCheck = { enable = true, size = 18, point = "CENTER", x = 0, y = 0 },
@@ -213,6 +214,7 @@ local OVERRIDES = {
         buffs = { enable = false },
         debuffs = { enable = true, size = 24, side = "RIGHT", growthX = "RIGHT", growthY = "DOWN", x = 4, y = 0, filter = "all" },
         range = { enable = true },
+        role = { enable = true },
         group = { growth = "DOWN", spacing = 26, showPlayer = true, showSolo = false },
     },
     raid = {
@@ -226,6 +228,7 @@ local OVERRIDES = {
         debuffs = { enable = true, size = 16, perRow = 3, side = "BOTTOM", growthY = "UP", x = 2, y = 6, filter = "dispellable" },
         raidIcon = { size = 14 },
         leader = { size = 12 },
+        role = { enable = true, size = 12 },
         range = { enable = true },
         group = { growth = "DOWN", spacing = 3, groupSpacing = 6, groupGrowth = "RIGHT", unitsPerGroup = 5, numGroups = 8,
                   groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },
@@ -475,7 +478,7 @@ ns.TAB_KEYS = {
     castbar = { "castbar" },
     detach = { "power.detach", "power.detAnchor", "power.detX", "power.detY", "power.detW", "power.detH", "power.screen", "power.border",
                "castbar.onScreen", "castbar.screen" },
-    indicators = { "raidIcon", "leader", "readyCheck", "combat", "resting", "threat", "range" },
+    indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "threat", "range" },
     happiness = { "happiness" },
     group = { "group" },
 }
@@ -658,6 +661,183 @@ do
     Events["fuf:perpp"] = PP
     Methods["fuf:ppfull"] = function(u) return format("%s / %s", Abbr(UnitPower(u)), Abbr(UnitPowerMax(u))) end
     Events["fuf:ppfull"] = PP
+
+    -- ---------------------------------------------------------------- tags of the "FreeUI" preset
+    -- Written for Free Unit Frames (same look as the texts of that ElvUI profile, not its code).
+    -- Secret values (Forever) only go through Blizzard functions (format, AbbreviateNumbers, curves).
+    local floor = math.floor
+    local SHORT_STEPS = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+    local shortOpts
+    if CreateAbbreviateConfig then
+        local data = {}
+        for i, s in ipairs(SHORT_STEPS) do
+            data[i] = { breakpoint = s[1], abbreviation = s[2], significandDivisor = s[1] / 10, fractionDivisor = 10, abbreviationIsGlobal = false }
+        end
+        local ok, cfg = pcall(CreateAbbreviateConfig, data)
+        if ok and cfg then shortOpts = { config = cfg } end
+    end
+    -- 1234 -> 1.2K, 156400 -> 156.4K, 1620000 -> 1.6M (one decimal, cut, not rounded)
+    local function Short(v)
+        if oUF:NotSecretValue(v) then
+            v = tonumber(v) or 0
+            for _, s in ipairs(SHORT_STEPS) do
+                if v >= s[1] then return format("%s%s", floor(v / (s[1] / 10)) / 10, s[2]) end
+            end
+            return tostring(floor(v))
+        end
+        if shortOpts then
+            local ok, r = pcall(Abbr, v, shortOpts)
+            if ok and r then return r end
+        end
+        return Abbr(v)
+    end
+    ns.ShortValue = Short
+
+    local function Hex(c)
+        if not c then return "|cffcccccc" end
+        local r, g, b = c.r or c[1] or 1, c.g or c[2] or 1, c.b or c[3] or 1
+        return format("|cff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
+    end
+    -- power colour of the unit (mana: the colour chosen in the General settings, if any)
+    local function PowerHex(u)
+        local ptype, token = UnitPowerType(u)
+        local g = ns.Global and ns.Global()
+        if (token == "MANA" or ptype == 0) and g and g.manaColor then return Hex(g.manaColor) end
+        local pc = oUF.colors.power
+        local c = (token and oUF:NotSecretValue(token) and pc[token]) or (oUF:NotSecretValue(ptype) and pc[ptype]) or pc.MANA
+        return Hex(c)
+    end
+    -- class colour for players, reaction colour for NPCs
+    local function UnitHex(u)
+        if UnitIsPlayer(u) then
+            local _, class = UnitClass(u)
+            if class and oUF:NotSecretValue(class) then
+                local c = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or oUF.colors.class[class]
+                if c then return Hex(c) end
+            elseif class and C_ClassColor and C_ClassColor.GetClassColor then
+                local c = C_ClassColor.GetClassColor(class)
+                if c and c.GenerateHexColorMarkup then return c:GenerateHexColorMarkup() end
+            end
+        else
+            local r = UnitReaction(u, "player")
+            if r and oUF:NotSecretValue(r) and oUF.colors.reaction[r] then return Hex(oUF.colors.reaction[r]) end
+        end
+        return "|cffcccccc"
+    end
+    local function Wrap(text, hex)
+        if text == nil then return end
+        if not oUF:NotSecretValue(text) then
+            if C_StringUtil and C_StringUtil.WrapString then return C_StringUtil.WrapString(text, hex, "|r") end
+            return text
+        end
+        return hex .. text .. "|r"
+    end
+
+    -- current health, short ("156.4K")
+    Methods["fuf:hpshort"] = function(u) return Short(UnitHealth(u)) end
+    Events["fuf:hpshort"] = HP
+    -- health percent as a whole number, without the % sign (add it with [fuf:perhpn<%])
+    Methods["fuf:perhpn"] = function(u) return hpPercent(u, "%d") end
+    Events["fuf:perhpn"] = HP
+
+    -- power percent as a whole number, nothing when the bar is empty or full
+    local hideEnds
+    local function PowerPctHidden(u)
+        local cur, mx = UnitPower(u), UnitPowerMax(u)
+        if oUF:NotSecretValue(cur) and oUF:NotSecretValue(mx) then
+            if not mx or mx == 0 or cur == mx then return end
+            local p = floor(cur / mx * 100 + 0.5)
+            if p > 0 then return tostring(p) end
+            return
+        end
+        if not (UnitPowerPercent and C_StringUtil and C_StringUtil.TruncateWhenZero) then return end
+        if not hideEnds and C_CurveUtil and C_CurveUtil.CreateCurve and Enum and Enum.LuaCurveType then
+            -- steps 0..99 for 0..99 %, and full = 0: both ends then read as zero and are dropped
+            hideEnds = C_CurveUtil.CreateCurve()
+            hideEnds:SetType(Enum.LuaCurveType.Step)
+            for i = 0, 99 do hideEnds:AddPoint(i / 100, i) end
+            hideEnds:AddPoint(1, 0)
+        end
+        if not hideEnds then return end
+        local t = C_StringUtil.TruncateWhenZero(UnitPowerPercent(u, nil, true, hideEnds))
+        if not oUF:NotSecretValue(t) or (t and t ~= "") then return t end
+    end
+    Methods["fuf:perppn"] = function(u) return PowerPctHidden(u) end
+    Events["fuf:perppn"] = PP
+    Methods["fuf:perppnc"] = function(u) return Wrap(PowerPctHidden(u), PowerHex(u)) end
+    Events["fuf:perppnc"] = PP
+
+    -- name of the unit's target, class colour (players) or reaction colour (NPCs)
+    Methods["fuf:targetnamec"] = function(u)
+        local t = u .. "target"
+        if not UnitExists(t) then return end
+        local name = UnitName(t)
+        if name == nil then return end
+        return Wrap(name, UnitHex(t))
+    end
+    Events["fuf:targetnamec"] = "UNIT_TARGET UNIT_NAME_UPDATE UNIT_FACTION"
+
+    -- names cut to 5 / 10 letters on friendly units (enemies keep their full name)
+    local function Cut(s, n)
+        local out, i = {}, 0
+        for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            i = i + 1
+            if i > n then break end
+            out[i] = ch
+        end
+        return table.concat(out)
+    end
+    local function ShortName(n)
+        return function(u)
+            local name = UnitName(u)
+            if name == nil then return end
+            if not oUF:NotSecretValue(name) then return name end
+            local friend = UnitIsFriend(u, "player")
+            if oUF:NotSecretValue(friend) and friend then return Cut(name, n) end
+            return name
+        end
+    end
+    Methods["fuf:name5"] = ShortName(5)
+    Events["fuf:name5"] = "UNIT_NAME_UPDATE UNIT_FACTION"
+    Methods["fuf:name10"] = ShortName(10)
+    Events["fuf:name10"] = "UNIT_NAME_UPDATE UNIT_FACTION"
+
+    -- mana percent of group members flagged healer (mana colour), nothing for the others
+    if oUF.Tags.SharedEvents then oUF.Tags.SharedEvents.PLAYER_ROLES_ASSIGNED = true end
+    Methods["fuf:healermana"] = function(u)
+        local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(u)
+        if not (role and oUF:NotSecretValue(role) and role == "HEALER") then return end
+        if UnitInPartyIsAI then
+            local ai = UnitInPartyIsAI(u)
+            if oUF:NotSecretValue(ai) and ai then return end
+        end
+        local mana = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+        local hex = Hex((ns.Global and ns.Global() and ns.Global().manaColor) or oUF.colors.power.MANA)
+        if UnitPowerPercent and ScaleTo100 then
+            return Wrap(format("%d", UnitPowerPercent(u, mana, true, ScaleTo100)), hex)
+        end
+        local mx = UnitPowerMax(u, mana)
+        if not mx or mx == 0 then return end
+        return Wrap(format("%d", UnitPower(u, mana) / mx * 100), hex)
+    end
+    Events["fuf:healermana"] = PP .. " GROUP_ROSTER_UPDATE PLAYER_ROLES_ASSIGNED"
+
+    -- hunter pet: its happiness in colour ("Happy"), any other pet: "Pet"
+    local HAPPY_COLORS = { { 0.69, 0.31, 0.31 }, { 0.65, 0.63, 0.35 }, { 0.33, 0.59, 0.33 } }
+    if oUF.Tags.SharedEvents then oUF.Tags.SharedEvents.PET_UI_UPDATE = true end
+    Methods["fuf:pethappy"] = function(u)
+        local ok, hasUI, isHunter = pcall(HasPetUI)
+        local same = UnitIsUnit("pet", u)
+        if ok and hasUI and isHunter and oUF:NotSecretValue(same) and same then
+            local fn = (C_PetInfo and C_PetInfo.GetPetHappiness) or GetPetHappiness
+            local h = fn and fn()
+            if h and oUF:NotSecretValue(h) and HAPPY_COLORS[h] then
+                return Hex(HAPPY_COLORS[h]) .. (_G["PET_HAPPINESS" .. h] or ({ "Unhappy", "Content", "Happy" })[h]) .. "|r"
+            end
+        end
+        return "Pet"
+    end
+    Events["fuf:pethappy"] = "UNIT_NAME_UPDATE UNIT_HAPPINESS PET_UI_UPDATE UNIT_PET"
 end
 
 -- Presets offered in the options window (any oUF tag string can also be typed)
@@ -749,6 +929,7 @@ local function setLook(u, look)
         end
     end
 end
+ns.SetLook = setLook   -- used by Presets.lua
 
 -- mana text colour picked from the reference screenshot (brightest pixel of "1.9K": 20, 108, 198)
 local function MANA(t) t.useColor = true; t.color = { 20 / 255, 108 / 255, 198 / 255 }; return t end
@@ -852,7 +1033,7 @@ SlashCmdList.FREEUNITFRAMES = function(msg)
         ns.SetTestMode(not ns.IsTestMode())
     elseif msg:match("^preset") then
         local key = msg:match("^preset%s+(%S+)") or "elvui"
-        if not ns.ApplyLayoutPreset(key) then print("|cffff8a3dFreeUnitFrames|r: unknown preset. Try /fuf preset elvui") end
+        if not ns.ApplyLayoutPreset(key) then print("|cffff8a3dFreeUnitFrames|r: unknown preset. Try /fuf preset elvui or /fuf preset freeui") end
     elseif msg == "reset" then
         for _, u in ipairs(ns.UNITS) do ns.ResetUnit(u) end
         ns.UpdateAll()

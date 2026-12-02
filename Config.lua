@@ -718,9 +718,12 @@ local function Build()
     Hint(p, "Textures and fonts from other addons (LibSharedMedia) appear in the lists automatically.", LX, y(6) + 4, COLW)
     SliderRow(p, "Scale (all frames)", LX, y(7), COLW, "scale", { lo = 0.5, hi = 2, step = 0.05, parse = positive })
     Caption(p, "Layout presets", LX, y(8) - 4)
-    Hint(p, "Changes the look of the player, target and target-of-target frames. Positions, castbars and portraits are kept.", LX, y(8) - 20, COLW)
+    -- Hint(p, "Changes the look of the player, target and target-of-target frames. Positions, castbars and portraits are kept.", LX, y(8) - 20, COLW)
+    Hint(p, "ElvUI dark: look of player, target, ToT. FreeUI: every frame and its place (use a new profile first).", LX, y(8) - 20, COLW)
     local pb = Button(p, "Apply ElvUI dark", 160, true, function() ns.ApplyLayoutPreset("elvui"); frame:Refresh() end)
     pb:SetPoint("TOPLEFT", LX, y(9) - 18)
+    local lb = Button(p, "Apply FreeUI", 160, false, function() ns.ApplyLayoutPreset("freeui"); frame:Refresh() end)
+    lb:SetPoint("LEFT", pb, "RIGHT", 10, 0)
     Caption(p, "Frames", RX, 0)
     ColorRow(p, "Background colour", RX, y(1), COLW, "bgColor", true)
     SwitchRow(p, "Border", RX, y(2), COLW, "border")
@@ -1215,6 +1218,7 @@ local function Build()
     local IND = {
         { "raidIcon", "Raid marker", icon = { "Interface\\TargetingFrame\\UI-RaidTargetingIcons", 0.75, 1, 0.25, 0.5 } },
         { "leader", "Leader", icon = { "Interface\\GroupFrame\\UI-Group-LeaderIcon" } },
+        { "role", "Role", icon = { "Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES", 0, 19 / 64, 22 / 64, 41 / 64 } },
         { "readyCheck", "Ready check", icon = { "Interface\\RaidFrame\\ReadyCheck-Ready" } },
         { "combat", "Combat", icon = { "Interface\\CharacterFrame\\UI-StateIcon", 0.5, 1, 0, 0.49 } },
         { "resting", "Resting", icon = { "Interface\\CharacterFrame\\UI-StateIcon", 0, 0.5, 0, 0.421875 } },
@@ -1229,11 +1233,12 @@ local function Build()
     SliderRow(p, "Offset X", LX, y(5), COLW, IP("x"), { lo = -100, hi = 100, step = 1, parse = any }, indOK)
     SliderRow(p, "Offset Y", LX, y(6), COLW, IP("y"), { lo = -100, hi = 100, step = 1, parse = any }, indOK)
     Hint(p, "Combat and Resting exist on the Player frame only.", LX, y(2) + 4, COLW, function() return not indOK() end)
+    Hint(p, "Role: the role picked in the group finder or set by the group leader. No icon while no role is set.", LX, y(7) + 4, COLW, function() return sub.ind == "role" end)
     Caption(p, "Threat", RX, y(2) + 22)
     SwitchRow(p, "Glow when you have threat", RX, y(2), COLW, "threat.enable")
     Hint(p, "A coloured glow around the frame: yellow, orange, then red as threat rises.", RX, y(3) + 4, COLW)
     Caption(p, "Preview", RX, y(5))
-    Hint(p, "\"Test frames\" or \"Unlock\" shows sample icons (skull, leader crown, ready check, combat, resting) so you can place them. The real icons come back afterwards.", RX, y(5) - 18, COLW)
+    Hint(p, "\"Test frames\" or \"Unlock\" shows sample icons (skull, leader crown, role, ready check, combat, resting) so you can place them. The real icons come back afterwards.", RX, y(5) - 18, COLW)
 
     -- ---------------- Group
     p = pages.group

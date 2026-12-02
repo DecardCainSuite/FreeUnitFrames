@@ -1,3 +1,11 @@
+## Free Unit Frames 0.11.0
+
+- New role icon (tank, healer, damage) on group frames: Indicators tab, "Role". On by default for Party and Raid, can be turned on for any frame.
+- Fix: inviting someone while in combat no longer leaves the party frames hidden until the fight ends. Group frames are now created ahead of time, out of combat.
+- New layout preset "FreeUI": sizes, places, colours, texts, auras, castbars and icons of every frame, like the ElvUI profile FreeUI Main 4.27 (General tab > Layout presets, or /fuf preset freeui). It replaces the settings of the current profile: make a new profile first to keep yours.
+- New texts: [fuf:hpshort] (156.4K), [fuf:perhpn] and [fuf:perppn] (percent as a number; power hidden when empty or full), [fuf:perppnc] (in the power colour), [fuf:targetnamec], [fuf:name5] / [fuf:name10] (short names for friends), [fuf:healermana] and [fuf:pethappy].
+- New settings used by the preset: opacity of the health fill, castbar background colour and spark, mana colour, role icon for tanks and healers only.
+
 ## Free Unit Frames 0.10.1
 
 - Turning combo points off now hides them for good (they could come back in combat with a target).

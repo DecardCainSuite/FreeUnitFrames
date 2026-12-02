@@ -1,0 +1,187 @@
+-- FreeUnitFrames - full layout presets (look AND place of every frame).
+-- "FreeUI": rebuilds the frames of the ElvUI profile "FreeUI Main 4.27" (ElvUI 16.01, UI scale 0.5333)
+-- with Free Unit Frames settings: same sizes, places (same screen anchors as the ElvUI movers),
+-- colours, texts, auras, castbars and indicators. Values were read from that profile, nothing is copied from
+-- ElvUI or reference UI code. /fuf preset freeui, or Layout presets in the General tab.
+
+local ADDON, ns = ...
+
+local FONT, SIZE = "EXPRESSWAY", 14          -- Expressway is read from the ElvUI folder (Arial Narrow if it is missing)
+
+-- text: format, point, attach (FRAME / HEALTH / POWER), x, y
+local function T(format, point, attach, x, y, size)
+    return { enable = true, format = format, point = point, attach = attach, x = x, y = y,
+             size = size or SIZE, font = FONT, outline = "OUTLINE", useColor = false, width = 0 }
+end
+local OFF = { enable = false }
+
+-- auras: size, per row, rows, spacing, side, growth x, growth y, x, y
+local function A(size, perRow, rows, spacing, side, gx, gy, x, y)
+    return { enable = true, size = size, perRow = perRow, rows = rows, spacing = spacing, side = side,
+             growthX = gx, growthY = gy, x = x, y = y, anchorTo = "FRAME",
+             showDuration = true, showCount = true, typeBorder = true,
+             countFont = FONT, countOutline = "OUTLINE", countSize = 10, durationFont = FONT, durationOutline = "OUTLINE" }
+end
+
+-- indicator: size, point, x, y (x / y = centre of the icon from that point of the frame)
+local function I(size, point, x, y) return { enable = true, size = size, point = point, x = x, y = y } end
+
+-- castbar: green, red when it cannot be interrupted, dark background
+local function C(t)
+    t.enable = true
+    t.color = { 0.02, 1.00, 0.00 }
+    t.shieldColor = { 1.00, 0.00, 0.00 }
+    t.bgColor = { 0.05, 0.05, 0.05, 1 }
+    t.colorClass = false
+    return t
+end
+
+local function FreeUI()
+    local g = ns.Global()
+    g.font, g.fontSize, g.outline = FONT, SIZE, "OUTLINE"
+    g.texture, g.bgTexture = "fuf-flat", "fuf-flat"
+    g.bgColor = { 0.06, 0.06, 0.06, 0.8 }              -- transparent dark backdrop
+    g.border, g.borderColor, g.borderSize = true, { 0, 0, 0, 1 }, 1
+    g.scale = 1
+    g.manaColor = { 0.00, 1.00, 0.97 }
+
+    -- class / reaction colour at 70 %, dark missing part
+    local health = { colorClass = true, colorReaction = true, colorTapped = true, color = { 0.05, 0.05, 0.05 },
+                     bgMode = "dark", bgColor = { 0.05, 0.05, 0.05, 0.75 }, fillAlpha = 0.7, reverse = false, vertical = false }
+    local function power(h)
+        return { enable = h and true or false, position = "BOTTOM", height = h or 4, gap = 1, colorPower = true, colorClass = false,
+                 bgMode = "dark", bgColor = { 0.05, 0.05, 0.05, 1 }, detach = "NONE" }
+    end
+    local noIcons = { raidIcon = OFF, leader = OFF, role = OFF, combat = OFF, resting = OFF, readyCheck = OFF }
+    local function base(t)
+        t.enable = true; t.scale = 1; t.barAlpha = 1
+        t.health = health
+        t.portrait = OFF
+        for k, v in pairs(noIcons) do if t[k] == nil then t[k] = v end end
+        t.threat = t.threat or OFF
+        t.range = t.range or OFF
+        return t
+    end
+
+    ns.SetLook("player", base({
+        width = 280, height = 54, pos = { "BOTTOM", -321, 480 },
+        power = power(4),
+        texts = {
+            name   = T("[name]", "CENTER", "FRAME", 0, 10),
+            health = T("[fuf:hpshort] - [fuf:perhpn<%]", "CENTER", "FRAME", 0, -10),
+            power  = T("[fuf:perppn<%]", "CENTER", "POWER", 0, 0),
+            level  = OFF,
+        },
+        -- free on the screen: icon (26) + bar = 297 wide, centred 421 above the bottom
+        castbar = C({ width = 297, height = 26, icon = true, showName = false, showTime = true, spark = false,
+                      onScreen = true, screen = { "BOTTOM", 14.5, 421 } }),
+        buffs   = A(30, 3, 1, 1, "TOP", "LEFT", "UP", -2, -43),
+        debuffs = A(54, 4, 1, 1, "TOP", "LEFT", "UP", 0, 164),
+        classPower = OFF,
+        leader = I(12, "TOPLEFT", 6, 1),
+    }))
+    ns.SetLook("target", base({
+        width = 280, height = 54, pos = { "BOTTOM", 320, 480 },
+        power = power(4),
+        texts = {
+            name   = T("[name][ ||r» >fuf:targetnamec]", "CENTER", "FRAME", 0, 10),
+            health = T("[fuf:perhpn<%] - [fuf:hpshort]", "CENTER", "FRAME", 0, -10),
+            power  = T("[fuf:perppnc<%]", "LEFT", "FRAME", 3, -16),
+            level  = OFF,
+        },
+        castbar = C({ width = 281, height = 24, icon = true, showName = true, showTime = true, spark = true,
+                      onScreen = true, screen = { "BOTTOM", 333.5, 455 } }),
+        -- 10 per row, size from the frame width: (280 - 9) / 10; buffs sit on top of the two debuff rows
+        debuffs = A(27.1, 10, 2, 1, "TOP", "LEFT", "UP", 0, 0),
+        buffs   = A(27.1, 10, 1, 1, "TOP", "LEFT", "UP", 0, 55.2),
+        raidIcon = I(40, "RIGHT", 22, 1),
+        leader = I(12, "TOPRIGHT", -6, 1),
+    }))
+    ns.SetLook("targettarget", base({
+        width = 140, height = 28, pos = { "BOTTOM", 391, 429 },
+        power = power(4),
+        texts = { name = T("[name]", "CENTER", "FRAME", 0, 0), health = OFF, power = OFF, level = OFF },
+        castbar = OFF,
+        -- 7 per row, (140 - 6) / 7; buffs centred on the right side, debuffs below their right end
+        buffs   = A(19.14, 7, 1, 1, "RIGHT", "RIGHT", "DOWN", 0, -4.43),
+        debuffs = A(19.14, 7, 1, 1, "RIGHT", "RIGHT", "DOWN", 140, -34.57),
+    }))
+    ns.SetLook("focus", base({
+        width = 200, height = 40, pos = { "BOTTOM", 611, 460 },
+        power = power(nil),
+        texts = { name = T("[name]", "CENTER", "FRAME", 0, 0), health = OFF, power = OFF, level = OFF },
+        -- castbar over the health bar, icon (40) on its left
+        castbar = C({ width = 239, height = 38, icon = true, showName = true, showTime = true, spark = true,
+                      onScreen = false, x = -40, y = 40 }),
+        debuffs = A(32.5, 6, 2, 1, "TOP", "LEFT", "UP", 0, 0),
+        buffs   = A(32.5, 6, 3, 1, "TOP", "LEFT", "UP", 0, 66),
+        raidIcon = I(40, "RIGHT", 22, 1),
+    }))
+    ns.SetLook("focustarget", { enable = false })
+    ns.SetLook("pet", base({
+        width = 140, height = 28, pos = { "BOTTOM", -344, 418 },
+        power = power(nil),
+        texts = { name = T("[fuf:pethappy]", "CENTER", "FRAME", 0, 0), health = OFF, power = OFF, level = OFF },
+        castbar = OFF,
+        buffs = OFF, debuffs = OFF,
+        happiness = { enable = false },
+    }))
+    ns.SetLook("party", base({
+        width = 220, height = 63, pos = { "BOTTOM", -713, 480 },
+        power = power(7),
+        texts = {
+            name   = T("[fuf:name10][ ||r- >fuf:healermana<%]", "CENTER", "HEALTH", 0, 0),
+            health = OFF,
+            power  = T("||cFF007ACC[perpp<%]||r", "RIGHT", "POWER", -2, 0),
+            level  = OFF,
+        },
+        castbar = OFF,
+        buffs   = A(24, 3, 1, -1, "BOTTOM", "RIGHT", "UP", 0, 23),      -- inside the frame, bottom left
+        debuffs = A(31, 4, 2, 1, "RIGHT", "RIGHT", "DOWN", 1, 0),
+        role = { enable = true, size = 14, point = "LEFT", x = 9, y = 0, noDamager = true },
+        raidIcon = I(14, "RIGHT", -10, 0),
+        leader = I(12, "TOPLEFT", 6, 1),
+        readyCheck = I(18, "RIGHT", -11, 0),
+        range = { enable = true, alpha = 0.5 },
+        group = { growth = "DOWN", spacing = 1, showPlayer = false, showSolo = false },
+    }))
+    ns.SetLook("raid", base({
+        -- groups of 5 side by side, groups below each other; top of group 1 at 437 (same as ElvUI raid 6-20)
+        width = 108, height = 50, pos = { "BOTTOMLEFT", 576, 30 },
+        power = power(nil),
+        texts = { name = T("[fuf:name5]", "CENTER", "FRAME", 0, 0), health = OFF, power = OFF, level = OFF },
+        castbar = OFF,
+        buffs   = A(20, 3, 1, -1, "BOTTOM", "RIGHT", "UP", 0, 19),      -- inside, bottom left
+        debuffs = A(20, 3, 1, -1, "BOTTOM", "LEFT", "UP", 0, 19),       -- inside, bottom right
+        role = { enable = true, size = 14, point = "LEFT", x = 9, y = 0, noDamager = true },
+        raidIcon = I(12, "TOPRIGHT", -6, -6),
+        leader = I(12, "TOPLEFT", 6, 1),
+        readyCheck = I(14, "TOP", 0, -8),
+        range = { enable = true, alpha = 0.5 },
+        group = { growth = "RIGHT", spacing = 1, groupGrowth = "DOWN", groupSpacing = 1, unitsPerGroup = 5, numGroups = 8,
+                  groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },
+    }))
+    ns.SetLook("boss", base({
+        width = 220, height = 53, pos = { "BOTTOMRIGHT", -1369, 468 },
+        power = power(nil),
+        texts = {
+            name   = T("[name]", "CENTER", "FRAME", 0, 10),
+            health = T("[fuf:perhpn<%] - [fuf:hpshort]", "CENTER", "FRAME", 0, -10),
+            power  = T("[fuf:perppnc<%]", "LEFT", "FRAME", 3, -16),
+            level  = OFF,
+        },
+        castbar = C({ width = 221, height = 24, icon = true, showName = true, showTime = true, spark = true,
+                      onScreen = false, x = 0, y = -3 }),
+        buffs   = A(26, 4, 2, 1, "RIGHT", "RIGHT", "DOWN", 1, 0),
+        debuffs = A(26, 4, 2, 1, "LEFT", "LEFT", "DOWN", -1, 0),
+        raidIcon = I(40, "RIGHT", 22, 1),
+        group = { growth = "DOWN", spacing = 26 },
+    }))
+    for _, u in ipairs({ "player", "target", "targettarget", "focus", "party", "raid", "boss" }) do
+        local c = ns.Unit(u)
+        ns.ApplyAuraPreset(c.buffs, "all")
+        ns.ApplyAuraPreset(c.debuffs, "all")
+    end
+end
+
+table.insert(ns.LAYOUT_PRESETS, { key = "freeui", label = "FreeUI Main 4.27 (every frame, with places)", apply = FreeUI })

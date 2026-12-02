@@ -796,7 +796,11 @@ local function ApplyCastbar(frame, c, cfg)
     cb:SetSize(math.max(1, w - iconW), h)
     cb:SetStatusBarTexture(ns.Texture())
     cb.bg:SetTexture(ns.Texture(g.bgTexture))
-    cb.bg:SetVertexColor(c.color[1] * 0.2, c.color[2] * 0.2, c.color[3] * 0.2, 0.9)
+    if type(c.bgColor) == "table" then
+        cb.bg:SetVertexColor(c.bgColor[1], c.bgColor[2], c.bgColor[3], c.bgColor[4] or 1)
+    else
+        cb.bg:SetVertexColor(c.color[1] * 0.2, c.color[2] * 0.2, c.color[3] * 0.2, 0.9)
+    end
     local bsize = ApplyBorder(cb, c.border, g.border)
     local _, bcol = ResolveBorder(c.border, g.border)
     cb.IconBg:SetVertexColor(bcol[1], bcol[2], bcol[3], bsize > 0 and (bcol[4] or 1) or 0)
@@ -813,6 +817,7 @@ local function ApplyCastbar(frame, c, cfg)
     end
     cb.fufShieldColor = c.shieldColor
     cb.Spark:SetHeight(h * 2)
+    cb.Spark:SetAlpha(c.spark == false and 0 or 1)   -- spark = bright line at the end of the fill
     ns.SetFont(cb.Text, math.max(9, math.min(14, math.floor(h * 0.62))))
     ns.SetFont(cb.Time, math.max(9, math.min(14, math.floor(h * 0.62))))
     cb.Text:SetShown(c.showName)
@@ -1216,6 +1221,7 @@ local function Style(frame, unit)
 
     frame.RaidTargetIndicator = Indicator(frame)
     frame.LeaderIndicator = Indicator(frame)
+    frame.GroupRoleIndicator = Indicator(frame)
     frame.ReadyCheckIndicator = Indicator(frame)
     if key == "player" then
         frame.CombatIndicator = Indicator(frame)
@@ -1314,6 +1320,7 @@ end
 local PREVIEW = {
     RaidTargetIndicator = { "Interface\\TargetingFrame\\UI-RaidTargetingIcons", 0.75, 1, 0.25, 0.5 },   -- skull
     LeaderIndicator     = { "Interface\\GroupFrame\\UI-Group-LeaderIcon", 0, 1, 0, 1 },
+    GroupRoleIndicator  = { "Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES", 0, 19 / 64, 22 / 64, 41 / 64 },   -- tank
     ReadyCheckIndicator = { "Interface\\RaidFrame\\ReadyCheck-Ready", 0, 1, 0, 1 },
     CombatIndicator     = { "Interface\\CharacterFrame\\UI-StateIcon", 0.5, 1, 0, 0.49 },
     RestingIndicator    = { "Interface\\CharacterFrame\\UI-StateIcon", 0, 0.5, 0, 0.421875 },
@@ -1352,7 +1359,7 @@ end
 -- Every live oUF element is switched off on the preview frame (they would show the real player and overwrite
 -- the sample values), then bars, portrait, combo points and threat are drawn by hand.
 local LIVE_ELEMENTS = { "Health", "Power", "Portrait", "ClassPower", "Castbar", "ThreatIndicator", "Range", "FUFAuraContainers",
-    "RaidTargetIndicator", "LeaderIndicator", "ReadyCheckIndicator", "CombatIndicator", "RestingIndicator" }
+    "RaidTargetIndicator", "LeaderIndicator", "GroupRoleIndicator", "ReadyCheckIndicator", "CombatIndicator", "RestingIndicator" }
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
 local function ApplyPreviewSim(frame, cfg)
@@ -1540,6 +1547,17 @@ function ns.ApplyFrame(frame)
     ns.BarBackground(health)
     health:SetAlpha(cfg.barAlpha or 1)
     power:SetAlpha(cfg.barAlpha or 1)
+    -- opacity of the health fill only (the background under it keeps its own colour and alpha)
+    local htex = health:GetStatusBarTexture()
+    if htex then htex:SetAlpha(hc.fillAlpha or 1) end
+    -- own mana colour (General settings), other power types keep the oUF colours
+    local mc = g.manaColor
+    if type(mc) == "table" then
+        local col = oUF:CreateColor(mc[1] or 0, mc[2] or 0, mc[3] or 1)
+        frame.colors.power = setmetatable({ MANA = col, [0] = col }, { __index = oUF.colors.power })
+    else
+        frame.colors.power = nil
+    end
 
     if pc.enable and (pc.height or 0) > 0 then
         power:SetStatusBarTexture(ns.Texture())
@@ -1626,6 +1644,12 @@ function ns.ApplyFrame(frame)
     -- indicators
     PlaceIndicator(frame, frame.RaidTargetIndicator, "RaidTargetIndicator", cfg.raidIcon)
     PlaceIndicator(frame, frame.LeaderIndicator, "LeaderIndicator", cfg.leader)
+    PlaceIndicator(frame, frame.GroupRoleIndicator, "GroupRoleIndicator", cfg.role)
+    -- option: tank and healer icons only (no icon for damage dealers)
+    frame.GroupRoleIndicator.fufNoDamager = (cfg.role and cfg.role.noDamager) or nil
+    frame.GroupRoleIndicator.PostUpdate = function(el, role)
+        if el.fufNoDamager and oUF:NotSecretValue(role) and role == "DAMAGER" then el:Hide() end
+    end
     PlaceIndicator(frame, frame.ReadyCheckIndicator, "ReadyCheckIndicator", cfg.readyCheck)
     PlaceIndicator(frame, frame.CombatIndicator, "CombatIndicator", cfg.combat)
     PlaceIndicator(frame, frame.RestingIndicator, "RestingIndicator", cfg.resting)
