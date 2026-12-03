@@ -18,6 +18,7 @@ Libs\LibDispel\LibDispel.lua
 Libs\LibFreeProfiles-1.0\LibFreeProfiles-1.0.lua
 Libs\LibFreeMedia-1.0\LibFreeMedia-1.0.lua
 Libs\LibFreeGrid-1.0\LibFreeGrid-1.0.lua
+Libs\LibFreeLayout-1.0\LibFreeLayout-1.0.lua
 Libs\oUF\oUF.xml
 
 Defaults.lua

@@ -662,7 +662,7 @@ do
     Methods["fuf:ppfull"] = function(u) return format("%s / %s", Abbr(UnitPower(u)), Abbr(UnitPowerMax(u))) end
     Events["fuf:ppfull"] = PP
 
-    -- ---------------------------------------------------------------- tags of the "FreeUI" preset
+    -- ---------------------------------------------------------------- tags of the "Free UI" preset
     -- Written for Free Unit Frames (same look as the texts of that ElvUI profile, not its code).
     -- Secret values (Forever) only go through Blizzard functions (format, AbbreviateNumbers, curves).
     local floor = math.floor

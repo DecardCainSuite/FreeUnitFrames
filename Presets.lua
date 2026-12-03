@@ -1,8 +1,7 @@
 -- FreeUnitFrames - full layout presets (look AND place of every frame).
--- "FreeUI": rebuilds the frames of the ElvUI profile "FreeUI Main 4.27" (ElvUI 16.01, UI scale 0.5333)
--- with Free Unit Frames settings: same sizes, places (same screen anchors as the ElvUI movers),
--- colours, texts, auras, castbars and indicators. Values were read from that profile, nothing is copied from
--- ElvUI or reference UI code. /fuf preset freeui, or Layout presets in the General tab.
+-- "Free UI": the frames of the Free UI layout (pixel-perfect scale): sizes, places, colours, texts, auras,
+-- castbars and indicators. /fuf preset freeui, or Layout presets in the General tab; Free UI also puts the
+-- frames at the places computed for the player's screen (applier at the end of this file).
 
 local ADDON, ns = ...
 
@@ -36,7 +35,7 @@ local function C(t)
     return t
 end
 
-local function FreeUI()
+local function FreeUILook()
     local g = ns.Global()
     g.font, g.fontSize, g.outline = FONT, SIZE, "OUTLINE"
     g.texture, g.bgTexture = "fuf-flat", "fuf-flat"
@@ -184,4 +183,53 @@ local function FreeUI()
     end
 end
 
-table.insert(ns.LAYOUT_PRESETS, { key = "freeui", label = "FreeUI Main 4.27 (every frame, with places)", apply = FreeUI })
+table.insert(ns.LAYOUT_PRESETS, { key = "freeui", label = "Free UI (every frame, with places)", apply = FreeUILook })
+
+-- Free UI layout: profile "Free UI", the look above, then the places of this screen's layout
+-- (keys UF:player, UF:target, UF:targettarget, UF:focus, UF:pet, UF:party, UF:raid, UF:boss, UF:castbar,
+-- UF:targetcast, UF:classbar). opts.W / opts.H = the screen in pixels.
+local LFL = LibStub("LibFreeLayout-1.0", true)
+if LFL and LFL.RegisterApplier then
+    LFL:RegisterApplier(ADDON, function(layout, o)
+        if InCombatLockdown() then error("in combat") end
+        local W, H = o.W, o.H
+        ns.SetProfile("Free UI", ns.CurrentProfile())
+        ns.ApplyLayoutPreset("freeui")
+        for unit, key in pairs({ player = "UF:player", target = "UF:target", targettarget = "UF:targettarget", focus = "UF:focus",
+                                 pet = "UF:pet", party = "UF:party", boss = "UF:boss" }) do
+            local e, c = layout[key], ns.Unit(unit)
+            if e and c then c.pos = { e.point, e.x, e.y } end
+        end
+        -- raid: cell width from the zone, the frame's top at the zone's top (the header holds every group, top down)
+        local e, c = layout["UF:raid"], ns.Unit("raid")
+        if e and c and W and H then
+            local g = c.group or {}
+            local per, sp = g.unitsPerGroup or 5, g.spacing or 1
+            local groups, gsp = g.numGroups or 8, g.groupSpacing or 1
+            c.width = math.floor((e.w - (per - 1) * sp) / per)
+            local top = e.rect[2] + e.h / 2 + H / 2
+            local holderH = groups * c.height + (groups - 1) * gsp
+            c.pos = { "BOTTOMLEFT", math.floor(e.rect[1] - e.w / 2 + W / 2 + 0.5), math.floor(top - holderH + 0.5) }
+        end
+        -- cast bars on the screen: the bar right of its icon, the whole at the zone's place
+        for unit, key in pairs({ player = "UF:castbar", target = "UF:targetcast" }) do
+            local z, u = layout[key], ns.Unit(unit)
+            if z and u and u.castbar then
+                local cb = u.castbar
+                cb.onScreen, cb.width = true, z.w
+                local iconW = cb.icon and (cb.height + 1) or 0
+                cb.screen = { "BOTTOM", math.floor(z.rect[1] + iconW / 2 + 0.5), z.y }
+            end
+        end
+        -- class resource (combo points, holy power...) above the cast bar
+        local z, pl = layout["UF:classbar"], ns.Unit("player")
+        if z and pl then
+            pl.classPower = pl.classPower or {}
+            local cp = pl.classPower
+            cp.enable, cp.onScreen = true, true
+            cp.screen = { "BOTTOM", 0, z.y }
+            cp.width, cp.height = z.w, z.h
+        end
+        ns.UpdateAll()
+    end)
+end
