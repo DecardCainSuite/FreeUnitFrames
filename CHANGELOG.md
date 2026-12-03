@@ -1,5 +1,6 @@
 ## Free Unit Frames 0.11.0
 
+- **Options window**: the tabs became a side list under the unit cards, with the path (unit › page) above the page; labels have a wider column and are cut with a tooltip instead of running under the controls.
 - Profiles: a character whose realm the game never gives (seen on this server) keeps its own profile; the Free UI layout could land on a profile shared by such characters.
 - Fix: the options preview no longer stops with an error when a sample text uses a value the game keeps hidden ("attempt to compare a secret string value").
 - New role icon (tank, healer, damage) on group frames: Indicators tab, "Role". On by default for Party and Raid, can be turned on for any frame.

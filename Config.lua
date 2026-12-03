@@ -22,8 +22,13 @@ local C = {
     onAccent = { 0.100, 0.050, 0.020, 1 },
 }
 
-local W, H = 900, 720
+-- local W, H = 900, 720
+-- 0.12: the tabs became a side list under the unit cards (as the other Free addons, LibFreeUI 6); the pages keep
+-- their two columns, right of the list. LABELW: the label column of every row (was 120: long labels ran under the controls).
+local NAVW = 176
+local W, H = 900 + NAVW, 720
 local PAD = 18
+local LABELW = 160
 local frame
 local scope = "player"       -- "global" or a unit key
 local sub = { text = "name", aura = "buffs", ind = "raidIcon" }
@@ -34,7 +39,7 @@ local function OnRefresh(fn) refreshers[#refreshers + 1] = fn end
 -- Elements that follow the two-column layout when the window is resized (inside Free Hub).
 -- Each one remembers its position for the natural width W; the right column moves and both columns widen.
 local GAP = 48
-local COLW0 = (W - 2 * PAD - GAP) / 2
+local COLW0 = (W - NAVW - 2 * PAD - GAP) / 2
 local RX0 = PAD + COLW0 + GAP
 local flow, onResize = {}, {}
 local function Flow(obj, x, y, width, alignRight)
@@ -42,7 +47,7 @@ local function Flow(obj, x, y, width, alignRight)
 end
 local function Reflow(width)
     width = math.max(W, width or W)
-    local colW = (width - 2 * PAD - GAP) / 2
+    local colW = (width - NAVW - 2 * PAD - GAP) / 2
     local dC = colW - COLW0
     local rx = PAD + colW + GAP
     for _, e in ipairs(flow) do
@@ -128,6 +133,17 @@ local function Label(row, text)
     fs:SetPoint("LEFT", 0, 0)
     fs:SetText(text)
     row.label = fs
+    return fs
+end
+-- a label cut to the label column, with the whole text in a tooltip when it does not fit
+local function FitLabel(fs, w)
+    fs:SetWidth(w); fs:SetWordWrap(false); fs:SetJustifyH("LEFT")
+    if (fs:GetStringWidth() or 0) > w + 1 then
+        local hit = CreateFrame("Frame", nil, fs:GetParent())
+        hit:SetAllPoints(fs); hit:EnableMouse(true)
+        hit:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:AddLine(fs:GetText() or "", 1, 1, 1, true); GameTooltip:Show() end)
+        hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     return fs
 end
 local function Caption(parent, text, x, y, shownFn)
@@ -249,8 +265,8 @@ end
 
 local function SegRow(parent, text, x, y, width, items, path, shownFn, labelW)
     local row = Row(parent, x, y, width, 26, shownFn)
-    labelW = labelW or 120
-    Label(row, text)
+    labelW = labelW or LABELW
+    FitLabel(Label(row, text), labelW - 10)
     local seg = Segmented(row, items, width - labelW, function() return Get(path) end, function(v) Set(path, v) end)
     seg:SetPoint("RIGHT", 0, 0); seg:SetPoint("LEFT", labelW, 0)
     return row
@@ -285,7 +301,7 @@ end
 -- Slider with an indicative range + a free value box (no limit when typing)
 local function SliderRow(parent, text, x, y, width, path, o, shownFn)
     local row = Row(parent, x, y, width, 26, shownFn)
-    Label(row, text)
+    FitLabel(Label(row, text), LABELW - 10)
     o.fmt = o.fmt or fmtNum
     o.parse = o.parse or function(t) return num(t) end
     local box = InputBox(row, 64)
@@ -294,7 +310,7 @@ local function SliderRow(parent, text, x, y, width, path, o, shownFn)
     local s = CreateFrame("Slider", nil, row)
     s:SetOrientation("HORIZONTAL")
     s:SetHeight(18)
-    s:SetPoint("LEFT", 120, 0)
+    s:SetPoint("LEFT", LABELW, 0)
     s:SetPoint("RIGHT", box, "LEFT", -12, 0)
     s:SetMinMaxValues(o.lo, o.hi)
     s:SetValueStep(o.step)
@@ -424,8 +440,8 @@ end
 local openList
 local function Dropdown(parent, x, y, width, labelText, getItems, get, set, showTextures, shownFn, labelW)
     local row = Row(parent, x, y, width, 26, shownFn)
-    labelW = labelText and (labelW or 120) or 0
-    if labelText then Label(row, labelText) end
+    labelW = labelText and (labelW or LABELW) or 0
+    if labelText then FitLabel(Label(row, labelText), labelW - 10) end
     local bw = width - labelW
     local b = CreateFrame("Button", nil, row)
     b:SetHeight(26)
@@ -512,9 +528,9 @@ end
 
 local function InputRow(parent, text, x, y, width, path, shownFn)
     local row = Row(parent, x, y, width, 26, shownFn)
-    Label(row, text)
-    local eb = InputBox(row, width - 120)
-    eb:SetPoint("RIGHT", 0, 0); eb:SetPoint("LEFT", 120, 0)
+    FitLabel(Label(row, text), LABELW - 10)
+    local eb = InputBox(row, width - LABELW)
+    eb:SetPoint("RIGHT", 0, 0); eb:SetPoint("LEFT", LABELW, 0)
     eb:SetScript("OnEnterPressed", function(self) self:ClearFocus(); Set(path, self:GetText()) end)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); frame:Refresh() end)
     OnRefresh(function() if not eb:HasFocus() then eb:SetText(Get(path) or ""); eb:SetCursorPosition(0) end end)
@@ -657,30 +673,38 @@ local function Build()
     local sharedX
     local pages, tabButtons, activeTab = {}, {}, "frame"
     local tabY = -120
-    local line = Fill(frame, { 1, 1, 1, 0.07 }, "BORDER"); line:SetHeight(1)
-    line:SetPoint("TOPLEFT", PAD, tabY - 30); line:SetPoint("TOPRIGHT", -PAD, tabY - 30)
-    local tx = PAD
+    -- side list (0.12; was a row of tabs): one row per tab, the selected one marked, a path above the page
+    local side = CreateFrame("Frame", nil, frame)
+    side:SetPoint("TOPLEFT", 0, tabY - 6); side:SetPoint("BOTTOMLEFT", 0, 56); side:SetWidth(NAVW)
+    local sbg = Fill(side, { 0.055, 0.058, 0.068, 1 }, "BACKGROUND", -5); sbg:SetAllPoints()
+    local sl = Fill(side, { 1, 1, 1, 0.06 }, "BORDER"); sl:SetWidth(1); sl:SetPoint("TOPRIGHT"); sl:SetPoint("BOTTOMRIGHT")
+    local navCap = Text(side, 11, C.accent); navCap:SetPoint("TOPLEFT", 14, -12)
+    local crumb = Text(frame, 12, C.muted); crumb:SetPoint("TOPLEFT", NAVW + 22, tabY - 14); crumb:SetWordWrap(false)
+    local line = Fill(frame, { 1, 1, 1, 0.06 }, "BORDER"); line:SetHeight(1)
+    line:SetPoint("TOPLEFT", NAVW + 22, tabY - 32); line:SetPoint("TOPRIGHT", -22, tabY - 32)
     for _, t in ipairs(TABS) do
-        local b = CreateFrame("Button", nil, frame)
-        b.label = Text(b, 14, C.dim); b.label:SetPoint("LEFT"); b.label:SetText(t[2])
-        b:SetSize(b.label:GetStringWidth() + 4, 30)
-        local bx = tx
-        if SHARED[t[1]] then
-            if sharedX then bx = sharedX else sharedX = tx end
-        end
-        b:SetPoint("TOPLEFT", bx, tabY)
-        b.under = Fill(b, C.accent, "ARTWORK"); b.under:SetHeight(2); b.under:SetPoint("BOTTOMLEFT", 0, -1); b.under:SetPoint("BOTTOMRIGHT", 0, -1)
+        local b = CreateFrame("Button", nil, side)
+        b:SetHeight(24)
+        b.bg = Fill(b, C.control, "BACKGROUND", -4); b.bg:SetAllPoints()
+        b.under = Fill(b, C.accent, "ARTWORK"); b.under:SetWidth(2); b.under:SetPoint("TOPLEFT"); b.under:SetPoint("BOTTOMLEFT")
+        b.label = Text(b, 13, C.dim); b.label:SetPoint("LEFT", 20, 0); b.label:SetPoint("RIGHT", -6, 0); b.label:SetWordWrap(false); b.label:SetText(t[2])
+        b.title = t[2]
         b:SetScript("OnClick", function() activeTab = t[1]; if openList then openList:Hide(); openList = nil end; frame:Refresh() end)
         b:SetScript("OnEnter", function(self) if activeTab ~= t[1] then self.label:SetTextColor(unpack(C.text)) end end)
         b:SetScript("OnLeave", function(self) if activeTab ~= t[1] then self.label:SetTextColor(unpack(C.dim)) end end)
         tabButtons[t[1]] = b
-        if bx == tx then tx = tx + b:GetWidth() + 26 end
         local page = CreateFrame("Frame", nil, frame)
-        page:SetPoint("TOPLEFT", 0, tabY - 44); page:SetPoint("BOTTOMRIGHT", 0, 60)
+        page:SetPoint("TOPLEFT", NAVW, tabY - 40); page:SetPoint("BOTTOMRIGHT", 0, 60)
         pages[t[1]] = page
     end
+    -- the General card has one page: it shows in the list as a single row
+    local genRow = CreateFrame("Button", nil, side)
+    genRow:SetHeight(24)
+    genRow.bg = Fill(genRow, C.control, "BACKGROUND", -4); genRow.bg:SetAllPoints()
+    genRow.under = Fill(genRow, C.accent, "ARTWORK"); genRow.under:SetWidth(2); genRow.under:SetPoint("TOPLEFT"); genRow.under:SetPoint("BOTTOMLEFT")
+    genRow.label = Text(genRow, 13, C.text); genRow.label:SetPoint("LEFT", 20, 0); genRow.label:SetText("Media, frames, profiles")
     local globalPage = CreateFrame("Frame", nil, frame)
-    globalPage:SetPoint("TOPLEFT", 0, tabY - 4); globalPage:SetPoint("BOTTOMRIGHT", 0, 60)
+    globalPage:SetPoint("TOPLEFT", NAVW, tabY - 40); globalPage:SetPoint("BOTTOMRIGHT", 0, 60)
     local isGroup = function() return scope == "party" or scope == "raid" or scope == "boss" end
     local TAB_OK = {
         group = isGroup,
@@ -691,14 +715,22 @@ local function Build()
     OnRefresh(function()
         local unitScope = scope ~= "global"
         if not tabOK(activeTab) then activeTab = "frame" end
-        line:SetShown(unitScope)
-        for k, b in pairs(tabButtons) do
+        local yy = -32
+        for _, t in ipairs(TABS) do
+            local k, b = t[1], tabButtons[t[1]]
             local on = (k == activeTab)
-            b:SetShown(unitScope and tabOK(k))
-            b.under:SetShown(on)
+            local vis = unitScope and tabOK(k)
+            b:SetShown(vis)
+            if vis then b:ClearAllPoints(); b:SetPoint("TOPLEFT", side, "TOPLEFT", 0, yy); b:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, yy); yy = yy - 24 end
+            b.under:SetShown(on); b.bg:SetShown(on)
             b.label:SetTextColor(unpack(on and C.text or C.dim))
             pages[k]:SetShown(unitScope and on)
         end
+        genRow:SetShown(not unitScope)
+        genRow:ClearAllPoints(); genRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -32); genRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -32)
+        local unitName = unitScope and (ns.UNIT_SHORT[scope] or scope) or "General"
+        navCap:SetText(unitName:upper())
+        crumb:SetText("|cffff8a3d" .. unitName .. "|r   ›   |cffedeff3" .. (unitScope and tabButtons[activeTab].title or "Media, frames, profiles") .. "|r")
         globalPage:SetShown(not unitScope)
     end)
 
@@ -752,8 +784,8 @@ local function Build()
         function() return ns.CurrentProfile() end, function(v) ns.SetProfile(v); frame:Refresh() end)
     local newRow = Row(p, RX, y(11) - 4, COLW, 26)
     Label(newRow, "New profile")
-    local newBox = InputBox(newRow, COLW - 120 - 2 * 76)
-    newBox:SetPoint("LEFT", 120, 0)
+    local newBox = InputBox(newRow, COLW - LABELW - 2 * 76)
+    newBox:SetPoint("LEFT", LABELW, 0)
     local function newName() local t = (newBox:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""); return t ~= "" and t or nil end
     local bNew = Button(newRow, "Empty", 72, false, function()
         local n = newName(); if not n then return end
@@ -885,7 +917,7 @@ local function Build()
     SliderRow(p, "Gap", RX, y(4), COLW, "power.gap", { lo = 0, hi = 10, step = 1, parse = zeroPlus }, pwOn)
     local colorMode = Row(p, RX, y(5), COLW, 26, pwOn)
     Label(colorMode, "Colour")
-    local cm = Segmented(colorMode, { { "power", "Power type" }, { "class", "Class" }, { "custom", "Custom" } }, COLW - 120,
+    local cm = Segmented(colorMode, { { "power", "Power type" }, { "class", "Class" }, { "custom", "Custom" } }, COLW - LABELW,
         function()
             local pc = Get("power")
             if not pc then return nil end
@@ -897,7 +929,7 @@ local function Build()
             pc.colorPower, pc.colorClass = (v == "power"), (v == "class")
             Apply(); frame:Refresh()
         end)
-    cm:SetPoint("RIGHT", 0, 0); cm:SetPoint("LEFT", 120, 0)
+    cm:SetPoint("RIGHT", 0, 0); cm:SetPoint("LEFT", LABELW, 0)
     ColorRow(p, "Custom colour", RX, y(6), COLW, "power.color", false, nil, function()
         local pc = Get("power"); return pc and pc.enable and not pc.colorPower and not pc.colorClass
     end)
@@ -964,13 +996,13 @@ local function Build()
     end
     local cmRow = Row(p, LX, y(9) - 4, COLW, 26, textOn)
     Label(cmRow, "Colour")
-    local cmSeg = Segmented(cmRow, { { "TAGS", "From format" }, { "CUSTOM", "Custom" }, { "CLASS", "Class" }, { "POWER", "Power" } }, COLW - 120,
+    local cmSeg = Segmented(cmRow, { { "TAGS", "From format" }, { "CUSTOM", "Custom" }, { "CLASS", "Class" }, { "POWER", "Power" } }, COLW - LABELW,
         colorMode, function(v)
             local t = Get(textPath()); if not t then return end
             t.colorMode = v; t.useColor = (v == "CUSTOM")
             Apply(); frame:Refresh()
         end)
-    cmSeg:SetPoint("RIGHT", 0, 0); cmSeg:SetPoint("LEFT", 120, 0)
+    cmSeg:SetPoint("RIGHT", 0, 0); cmSeg:SetPoint("LEFT", LABELW, 0)
     local isCustomColor = function() return textOn() and colorMode() == "CUSTOM" end
     ColorRow(p, "Text colour", LX, y(10) - 4, COLW, TP("color"), false, nil, isCustomColor)
     -- quick picks for the custom colour: Blizzard's power colour of your current power, or your class colour
@@ -982,7 +1014,7 @@ local function Build()
         local pc = ok and token and PowerBarColor and PowerBarColor[token]
         if pc then setColor({ pc.r, pc.g, pc.b }) end
     end)
-    bPow:SetPoint("LEFT", 120, 0)
+    bPow:SetPoint("LEFT", LABELW, 0)
     local bCls = Button(pick, "Class colour", 110, false, function() setColor(ns.UnitClassColor("player", "player")) end)
     bCls:SetPoint("LEFT", bPow, "RIGHT", 8, 0)
     Hint(p, "From format: white, or the colours written in the format ([raidcolor], [powercolor]...). Class and Power colour the whole text for each unit.", LX, y(12) - 4, COLW, textOn)
@@ -1135,14 +1167,14 @@ local function Build()
     Caption(p, "Rules", LX, y(3) - 14, fil)
     local whoRow = Row(p, LX, y(4) - 14, COLW, 26, fil)
     Label(whoRow, "Cast by")
-    local whoSeg = Segmented(whoRow, { { "all", "Anyone" }, { "mine", "Me" }, { "others", "Others" } }, COLW - 120,
+    local whoSeg = Segmented(whoRow, { { "all", "Anyone" }, { "mine", "Me" }, { "others", "Others" } }, COLW - LABELW,
         function() return Get(AP("who")) end, function(v) SetFilter("who", v) end)
-    whoSeg:SetPoint("RIGHT", 0, 0); whoSeg:SetPoint("LEFT", 120, 0)
+    whoSeg:SetPoint("RIGHT", 0, 0); whoSeg:SetPoint("LEFT", LABELW, 0)
     local durRow = Row(p, LX, y(5) - 14, COLW, 26, fil)
     Label(durRow, "Duration")
-    local durSeg = Segmented(durRow, { { "any", "Any" }, { "timed", "Has an end" }, { "permanent", "No end" } }, COLW - 120,
+    local durSeg = Segmented(durRow, { { "any", "Any" }, { "timed", "Has an end" }, { "permanent", "No end" } }, COLW - LABELW,
         function() return Get(AP("durationMode")) end, function(v) SetFilter("durationMode", v) end)
-    durSeg:SetPoint("RIGHT", 0, 0); durSeg:SetPoint("LEFT", 120, 0)
+    durSeg:SetPoint("RIGHT", 0, 0); durSeg:SetPoint("LEFT", LABELW, 0)
     local maxRow = SliderRow(p, "Max duration (s)", LX, y(6) - 14, COLW, AP("maxDuration"), {
         lo = 0, hi = 600, step = 5,
         fmt = function(v) return (v and v > 0) and fmtNum(v) or "None" end,
