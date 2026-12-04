@@ -1,5 +1,7 @@
 ## Free Unit Frames 0.12.0
 
+- **Profiles under your full name**: names have a space on this server and the game gave the first name only, so two characters with the same first name (Decard Exe, Decard Cainn) shared their profile. Each character is now known by its full name and takes over the profile it had (its own copy when it was its old personal profile).
+- **Windows in combat**: the options window closes when a fight starts and opens again when it ends (open in a fight, it could not be closed and Escape only emptied it).
 - **Unlock all**: this addon's move mode now also opens and closes with Free Hub's "Unlock all frames" button (or /free unlock, /free lock); its own unlock stays as before.
 - **Healer tools (work in progress, off by default)**: General › Healer. On party and raid frames: a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click (DISPEL), a coloured frame around a member who has something you can dispel, and up to three "mouseover" macros to put on your bars. Not yet tried in a real group.
 

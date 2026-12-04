@@ -580,7 +580,7 @@ end
 
 -- ------------------------------------------------------------ window
 local function Build()
-    frame = CreateFrame("Frame", "FreeUnitFramesOptions", UIParent)
+    frame = CreateFrame("Frame", "FreeUnitFramesOptions", UIParent); do local L = LibStub and LibStub("LibFreeUI-1.0", true); if L and L.CombatGuard then L:CombatGuard(frame) end end   -- closed in a fight, reopened after
     frame:SetSize(W, H)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")

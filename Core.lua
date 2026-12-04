@@ -335,9 +335,30 @@ local function InitDB()
         for _, pr in pairs(db.profiles) do if pr.global then pr.global.outline = "NONE" end end
     end
     db.version = 3
-    local name, realm = UnitName("player"), GetRealmName()
+    -- 0.12: the full name ("Decard Exe"; UnitName gives the first name only on this server, so two characters with the
+    -- same first name shared a profile). A character with no full-name key takes over its old first-name key's profile
+    -- (its own copy when that was the old per-character profile, named after the first name).
+    local LFP = LibStub and LibStub("LibFreeProfiles-1.0", true)
+    local first, realm = UnitName("player"), GetRealmName()
+    if realm == "" then realm = nil end
+    local name = (LFP and LFP.FullName and LFP.FullName()) or first
     charKey = (name or "?") .. " - " .. (realm or "?")
     local pname = db.profileKeys[charKey]
+    if not pname and first and name then
+        local olds = { (first or "?") .. " - " .. (realm or "?"), name .. " - ?", first .. " - ?", name .. " - ", first .. " - " }
+        for _, ok in ipairs(olds) do
+            local old = ok ~= charKey and db.profileKeys[ok]
+            if old and db.profiles[old] then
+                pname = old
+                if old == first and name ~= first then
+                    pname = name
+                    if not db.profiles[pname] then db.profiles[pname] = copy(db.profiles[old]) end
+                end
+                db.profileKeys[charKey] = pname
+                break
+            end
+        end
+    end
     if not pname and legacy then
         pname = "Default"        -- settings migrated from v0.1/v0.2 stay on the shared Default profile
     elseif not pname then
