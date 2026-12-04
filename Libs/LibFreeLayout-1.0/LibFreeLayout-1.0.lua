@@ -10,10 +10,13 @@
 --      ready-made layout (its own look and the places in layout[key] = { point, x, y, w, h }, in pixels with a
 --      pixel-perfect scale); lib:ApplyLayout(layout, opts) -> done, failed  (out of combat; reload afterwards)
 --
+--   3: one switch for every addon's own move mode: lib:RegisterUnlock(addon, set(on), get() -> on);
+--      lib:SetAllUnlocked(on) (every registered move mode + the shared movers), lib:AnyUnlocked()
+--
 -- Positions stay in each addon's own profile (get/set), so profiles and standalone use keep working.
 -- Nothing moves in combat: Unlock refuses, and entering combat locks.
 
-local MAJOR, MINOR = "LibFreeLayout-1.0", 2
+local MAJOR, MINOR = "LibFreeLayout-1.0", 3
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -210,6 +213,35 @@ end
 function lib:Toggle(addon)
     if lib.unlocked then lib:Lock() else lib:Unlock(addon) end
 end
+
+-- 3: every addon's own move mode (its toolbar, grid and movers stay its own), switched together
+lib.unlockers = lib.unlockers or {}
+function lib:RegisterUnlock(addon, set, get)
+    if type(set) == "function" then lib.unlockers[addon] = { set = set, get = get } end
+end
+function lib:AnyUnlocked()
+    for _, u in pairs(lib.unlockers) do
+        if u.get then local ok, v = pcall(u.get); if ok and v then return true end end
+    end
+    return lib.unlocked and true or false
+end
+function lib:SetAllUnlocked(on)
+    if on and InCombatLockdown() then
+        print("|cffff8a3dFree|r: moving frames waits until the end of combat.")
+        return false
+    end
+    for addon, u in pairs(lib.unlockers) do
+        local ok, err = pcall(u.set, on and true or false)
+        if not ok then print("|cffff8a3dFree|r: " .. addon .. ": " .. tostring(err)) end
+    end
+    if on then
+        local any = false
+        for _ in pairs(lib.entries) do any = true; break end
+        if any then lib:Unlock() end
+    else lib:Lock() end
+    return true
+end
+function lib:ToggleAll() return lib:SetAllUnlocked(not lib:AnyUnlocked()) end
 
 -- entering combat locks; the game's Edit Mode opens and closes every mover
 if not lib.watcher then

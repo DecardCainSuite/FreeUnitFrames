@@ -825,3 +825,7 @@ function ns.UpdatePreview(key, maxW)
     ns.Safe("apply preview", ns.ApplyFrame, f)
     f:Show()
 end
+
+-- LibFreeLayout 3: this addon's move mode joins the global unlock (Free Hub › Unlock all, /fhub unlock)
+do local LFL = LibStub and LibStub("LibFreeLayout-1.0", true)
+    if LFL and LFL.RegisterUnlock then LFL:RegisterUnlock("FreeUnitFrames", function(on) ns.SetUnlocked(on) end, function() return ns.IsUnlocked() end) end end

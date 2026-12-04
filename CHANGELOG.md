@@ -1,5 +1,6 @@
 ## Free Unit Frames 0.12.0
 
+- **Unlock all**: this addon's move mode now also opens and closes with Free Hub's "Unlock all frames" button (or /free unlock, /free lock); its own unlock stays as before.
 - **Healer tools (work in progress, off by default)**: General › Healer. On party and raid frames: a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click (DISPEL), a coloured frame around a member who has something you can dispel, and up to three "mouseover" macros to put on your bars. Not yet tried in a real group.
 
 ## Free Unit Frames 0.11.0
