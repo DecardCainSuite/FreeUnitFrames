@@ -705,6 +705,17 @@ local function Build()
     genRow.label = Text(genRow, 13, C.text); genRow.label:SetPoint("LEFT", 20, 0); genRow.label:SetText("Media, frames, profiles")
     local globalPage = CreateFrame("Frame", nil, frame)
     globalPage:SetPoint("TOPLEFT", NAVW, tabY - 40); globalPage:SetPoint("BOTTOMRIGHT", 0, 60)
+    -- 0.12: second row of the General card: healer tools (work in progress)
+    local genTab = "media"
+    local healRow = CreateFrame("Button", nil, side)
+    healRow:SetHeight(24)
+    healRow.bg = Fill(healRow, C.control, "BACKGROUND", -4); healRow.bg:SetAllPoints()
+    healRow.under = Fill(healRow, C.accent, "ARTWORK"); healRow.under:SetWidth(2); healRow.under:SetPoint("TOPLEFT"); healRow.under:SetPoint("BOTTOMLEFT")
+    healRow.label = Text(healRow, 13, C.dim); healRow.label:SetPoint("LEFT", 20, 0); healRow.label:SetText("Healer (work in progress)")
+    local healerPage = CreateFrame("Frame", nil, frame)
+    healerPage:SetPoint("TOPLEFT", NAVW, tabY - 40); healerPage:SetPoint("BOTTOMRIGHT", 0, 60)
+    genRow:SetScript("OnClick", function() genTab = "media"; frame:Refresh() end)
+    healRow:SetScript("OnClick", function() genTab = "healer"; frame:Refresh() end)
     local isGroup = function() return scope == "party" or scope == "raid" or scope == "boss" end
     local TAB_OK = {
         group = isGroup,
@@ -728,16 +739,56 @@ local function Build()
         end
         genRow:SetShown(not unitScope)
         genRow:ClearAllPoints(); genRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -32); genRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -32)
+        healRow:SetShown(not unitScope)
+        healRow:ClearAllPoints(); healRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -56); healRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -56)
+        genRow.under:SetShown(genTab == "media"); genRow.bg:SetShown(genTab == "media")
+        genRow.label:SetTextColor(unpack(genTab == "media" and C.text or C.dim))
+        healRow.under:SetShown(genTab == "healer"); healRow.bg:SetShown(genTab == "healer")
+        healRow.label:SetTextColor(unpack(genTab == "healer" and C.text or C.dim))
+        healerPage:SetShown(not unitScope and genTab == "healer")
         local unitName = unitScope and (ns.UNIT_SHORT[scope] or scope) or "General"
         navCap:SetText(unitName:upper())
-        crumb:SetText("|cffff8a3d" .. unitName .. "|r   ›   |cffedeff3" .. (unitScope and tabButtons[activeTab].title or "Media, frames, profiles") .. "|r")
-        globalPage:SetShown(not unitScope)
+        crumb:SetText("|cffff8a3d" .. unitName .. "|r   ›   |cffedeff3" .. (unitScope and tabButtons[activeTab].title or (genTab == "healer" and "Healer (work in progress)" or "Media, frames, profiles")) .. "|r")
+        globalPage:SetShown(not unitScope and genTab ~= "healer")
     end)
 
     local COLW = COLW0
     local LX, RX = PAD, RX0
     local ROW = 34
     local function y(i) return -22 - (i - 1) * ROW end
+
+    -- ---------------- Healer (global, work in progress)
+    do
+        local hp = healerPage
+        local function HP(k) return "healer." .. k end
+        local function ApplyH() if ns.ApplyHealerAll then ns.ApplyHealerAll() end end
+        hp:HookScript("OnShow", function() if ns.HealerSettings then ns.HealerSettings() end end)
+        if ns.HealerSettings then ns.HealerSettings() end
+        Caption(hp, "Work in progress", LX, 0)
+        Hint(hp, "Healer tools for the party and raid frames, not yet tried in a real group. Off until you switch them on. Changes made in combat apply after it.", LX, y(1) + 8, COLW)
+        SwitchRow(hp, "Healer tools", LX, y(2), COLW, HP("enabled"))
+        SwitchRow(hp, "Frame around what I can dispel", LX, y(3), COLW, HP("highlight"))
+        Caption(hp, "Clicks on a party / raid frame", LX, y(4) - 4)
+        Hint(hp, "A spell name, or: target, menu, DISPEL (your class's dispel), empty = nothing.", LX, y(4) - 20, COLW)
+        local rows = { { "left", "Left click" }, { "right", "Right click" }, { "middle", "Middle click" }, { "shiftLeft", "Shift + left" },
+                       { "ctrlLeft", "Ctrl + left" }, { "altLeft", "Alt + left" }, { "shiftRight", "Shift + right" },
+                       { "ctrlRight", "Ctrl + right" }, { "altRight", "Alt + right" } }
+        for i, r in ipairs(rows) do
+            if i <= 5 then InputRow(hp, r[2], LX, y(5 + i) + 14, COLW, HP(r[1]))
+            else InputRow(hp, r[2], RX, y(i - 5) , COLW, HP(r[1])) end
+        end
+        Caption(hp, "Mouseover macros", RX, y(5) - 4)
+        Hint(hp, "Up to 3 spells: Make macros creates \"FUF Heal 1-3\" (cast on the frame under the cursor, else your target, else you) to put on your bars.", RX, y(5) - 20, COLW)
+        InputRow(hp, "Mouseover spell 1", RX, y(6) + 14, COLW, HP("hover1"))
+        InputRow(hp, "Mouseover spell 2", RX, y(7) + 14, COLW, HP("hover2"))
+        InputRow(hp, "Mouseover spell 3", RX, y(8) + 14, COLW, HP("hover3"))
+        local mk = Button(hp, "Make macros", 140, false, function() if ns.MakeHoverMacros then ns.MakeHoverMacros() end end)
+        mk:SetPoint("TOPLEFT", RX, y(9) + 10)
+        local ap = Button(hp, "Apply to the frames", 160, true, function() ApplyH(); frame:Refresh() end)
+        ap:SetPoint("TOPLEFT", LX, y(11) + 8)
+        local dl = Text(hp, 11, C.muted); dl:SetPoint("LEFT", ap, "RIGHT", 12, 0)
+        OnRefresh(function() local d = ns.DispelSpell and ns.DispelSpell(); dl:SetText("Your dispel: " .. (d or "none known")) end)
+    end
 
     -- ---------------- General (global)
     local p = globalPage

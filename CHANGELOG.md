@@ -1,3 +1,7 @@
+## Free Unit Frames 0.12.0
+
+- **Healer tools (work in progress, off by default)**: General › Healer. On party and raid frames: a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click (DISPEL), a coloured frame around a member who has something you can dispel, and up to three "mouseover" macros to put on your bars. Not yet tried in a real group.
+
 ## Free Unit Frames 0.11.0
 
 - **Options window**: the tabs became a side list under the unit cards, with the path (unit › page) above the page; labels have a wider column and are cut with a tooltip instead of running under the controls.
