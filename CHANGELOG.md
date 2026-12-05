@@ -1,3 +1,7 @@
+## Free Unit Frames 0.12.1
+
+- **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too.
+
 ## Free Unit Frames 0.12.0
 
 - **Profiles under your full name**: names have a space on this server and the game gave the first name only, so two characters with the same first name (Decard Exe, Decard Cainn) shared their profile. Each character is now known by its full name and takes over the profile it had (its own copy when it was its old personal profile).

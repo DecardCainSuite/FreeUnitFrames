@@ -233,15 +233,33 @@ local function HeaderSlots(key)
     return 5
 end
 
+-- 05/12: as ElvUI and EllesmereUI do it, the group header itself is never hidden by a visibility driver: it sits
+-- in a secure container (one per group key) and only that container is shown and hidden by the state driver. The
+-- game's header skips roster updates while it is not visible; kept shown inside its container, it re-reads the
+-- roster as soon as the container shows (its own OnShow) and on every roster change after that, in combat too.
+local containers = {}
+local function Container(key)
+    local c = containers[key]
+    if not c then
+        c = CreateFrame("Frame", "FreeUnitFrames_" .. key .. "Group", UIParent, "SecureHandlerStateTemplate")
+        c:SetAllPoints(UIParent)
+        containers[key] = c
+    end
+    return c
+end
+ns.GroupContainer = function(key) return containers[key] end
+
 local function PrecreateChildren(header, key)
     if InCombatLockdown() or testMode or not ns.Unit(key).enable then return end
     local n = HeaderSlots(key)
     if select("#", header:GetChildren()) >= n then return end
+    -- the whole parent chain must be visible for the header to build its buttons
+    Container(key):Show()
     header:SetAttribute("startingIndex", -(n - 1))
     header:SetAttribute("showSolo", true)
     header:SetAttribute("showParty", true)
     header:SetAttribute("showRaid", true)
-    header:SetVisibility("custom show")
+    -- header:SetVisibility("custom show")   -- (before 05/12: the header had its own visibility driver)
     header:Show()
 end
 
@@ -256,6 +274,8 @@ local function SpawnHeader(key)
     }
     local header = oUF:SpawnHeader("FreeUnitFrames_" .. key, nil, attrs)
     header.fufKey = key
+    header:SetParent(Container(key))
+    header:Show()
     return header
 end
 
@@ -345,7 +365,16 @@ function ns.UpdateUnit(key)
         ApplyHeaderAttributes(obj, key)
         PrecreateChildren(obj, key)
         TestAttributes(obj, key)
-        obj:SetVisibility(HeaderVisibility(key))
+        -- obj:SetVisibility(HeaderVisibility(key))   -- (before 05/12: driver on the header itself)
+        if obj.visibility then UnregisterAttributeDriver(obj, "state-visibility"); obj.visibility = nil end
+        obj:Show()
+        local c = Container(key)
+        local cond = HeaderVisibility(key):gsub("^custom ", "")
+        if cond == "hide" then
+            UnregisterStateDriver(c, "visibility"); c:Hide()
+        else
+            RegisterStateDriver(c, "visibility", cond)
+        end
     elseif key == "boss" then
         for i, f in ipairs(obj) do SetSingleEnabled(f, cfg.enable, "boss" .. i) end
     else
