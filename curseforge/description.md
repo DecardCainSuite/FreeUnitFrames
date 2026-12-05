@@ -45,9 +45,13 @@ Not sure where to start? Open the options, click **Apply ElvUI dark** on the Gen
 | **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. |
 | **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. |
 
+## Healer tools (work in progress)
+
+Off by default: General › Healer. On party and raid frames, a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click, a coloured frame around a member who has something you can dispel, and up to three mouseover macros for your bars. Not yet tried in a real group: feedback welcome.
+
 ## Profiles
 
-Each character can use its own profile or share one. Create, copy, reset and delete profiles from the General page, and copy the look of one frame onto another in one click.
+Each character (known by its full name) can use its own profile or share one. Create, copy, reset and delete profiles from the General page, and copy the look of one frame onto another in one click.
 
 ## Fonts
 
