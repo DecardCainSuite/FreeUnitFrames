@@ -171,10 +171,13 @@ local function HeaderVisibility(key)
     local cfg = ns.Unit(key)
     if not cfg.enable then return "custom hide" end
     if testMode then return "custom show" end
+    -- 05/12 (EllesmereUI's finding): the [group] condition keeps the state it had before combat until combat
+    -- ends, so a group joined mid-fight still reads as solo; unit tokens (party1, raid1) follow the roster at
+    -- once. [group] stays OR'd in for a group with no other member.
     if key == "party" then
-        return cfg.group.showSolo and "custom [@raid6,exists] hide; show" or "custom [@raid6,exists] hide; [group] show; hide"
+        return cfg.group.showSolo and "custom [@raid6,exists] hide; show" or "custom [@raid6,exists] hide; [@party1,exists][@raid1,exists][group] show; hide"
     elseif key == "raid" then
-        return cfg.group.raidOnly and "custom [@raid6,exists] show; hide" or "custom [group] show; hide"
+        return cfg.group.raidOnly and "custom [@raid6,exists] show; hide" or "custom [@raid1,exists][@party1,exists][group] show; hide"
     end
 end
 

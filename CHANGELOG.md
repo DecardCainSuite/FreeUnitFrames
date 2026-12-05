@@ -1,6 +1,6 @@
 ## Free Unit Frames 0.12.1
 
-- **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too.
+- **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too. The show/hide rule also reads the party and raid members themselves, because the game's "in a group" test keeps its pre-fight answer until the fight ends.
 
 ## Free Unit Frames 0.12.0
 
