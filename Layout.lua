@@ -776,6 +776,10 @@ local function BuildCastbar(frame)
     cb.IconBg:SetVertexColor(0, 0, 0, 1)
     cb.timeToHold = 0.4
     cb.PostCastStart = CastColor
+    -- 0.12.1: a failed or interrupted cast is held full in a muted red (the bar was left in a stray colour)
+    local function FailColor(el) el:SetStatusBarColor(0.78, 0.22, 0.18) end
+    cb.PostCastFail = FailColor
+    cb.PostCastInterrupted = FailColor
     cb.PostCastInterruptible = CastColor
     cb.PostChannelStart = CastColor
     frame.Castbar = cb
@@ -1470,6 +1474,14 @@ function ns.HideNativeCastbar(hide)
                 hooksecurefunc(f, "SetAlpha", function(self, a)
                     if nativeCastHidden[self] and a ~= 0 then self:SetAlpha(0) end
                 end)
+            end
+            -- as ElvUI does for the game's cast bar: no events (its interrupt fade played an alpha animation over
+            -- our alpha 0) and hidden; given back only by a /reload
+            if hide and not nativeCastHidden[f] then
+                if f.UnregisterAllEvents then f:UnregisterAllEvents() end
+                if f.Hide then f:Hide() end
+            elseif not hide and nativeCastHidden[f] then
+                ns.Print("the game's cast bar comes back after a /reload.")
             end
             nativeCastHidden[f] = hide and true or false
             f:SetAlpha(hide and 0 or 1)
