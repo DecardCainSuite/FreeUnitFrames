@@ -488,6 +488,7 @@ local function EnchantUpdate(ef)
                 end
                 if b.fufSampled then b.fufSampled = nil; b.fufEnd = nil; b.cd:Clear() end
                 local ms = d[2]
+                if not oUF:NotSecretValue(ms) then return end   -- 0.12.1: secret in combat: keep the running swipe
                 if ms and ms > 0 then
                     local now = GetTime()
                     local finish = now + ms / 1000
@@ -502,7 +503,10 @@ local function EnchantUpdate(ef)
             end)
             -- charges (poisons): shown when there is at least one
             b.count:SetText("")
-            if e.showCount then pcall(function() if d[3] and d[3] > 0 then b.count:SetText(d[3]) end end) end
+            if e.showCount then pcall(function()
+                if not oUF:NotSecretValue(d[3]) then b.count:SetText(d[3]); return end   -- 0.12.1: secret: shown as given, no compare
+                if d[3] and d[3] > 0 then b.count:SetText(d[3]) end
+            end) end
             b:Show()
         else
             b.fufEnd, b.fufSampled = nil, nil
@@ -857,7 +861,7 @@ function ns.BarBackground(element, _, color, r, g, b)
         if color and color.GetRGB then r, g, b = color:GetRGB() end
         if not r and element.fufCustom then r, g, b = unpack(element.fufCustom) end
         if not r then r, g, b = element:GetStatusBarColor() end
-        if r and oUF:NotSecretValue(r) and oUF:NotSecretValue(g) and oUF:NotSecretValue(b) then
+        if oUF:NotSecretValue(r) and oUF:NotSecretValue(g) and oUF:NotSecretValue(b) and r then
             local m = element.fufBgMult or 0.3
             bg:SetVertexColor(r * m, g * m, b * m, 1)
             return
@@ -1112,7 +1116,7 @@ function ns.EvalTagString(fmt, d)
             end
         end
         -- a secret value (the game hides some numbers) cannot be compared or joined by addon code: no sample then
-        if val ~= nil and oUF.NotSecretValue and not oUF:NotSecretValue(val) then return "" end
+        if oUF.NotSecretValue and not oUF:NotSecretValue(val) then return "" end   -- secret test first (0.12.1)
         if val == nil or val == "" then return "" end
         return (prefix or "") .. val .. (suffix or "")
     end))

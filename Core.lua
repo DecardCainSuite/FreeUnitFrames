@@ -661,7 +661,7 @@ do
         if not UnitExists(t) then return end
         local name = UnitName(t)
         local _, class = UnitClass(t)
-        local c = class and oUF:NotSecretValue(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        local c = oUF:NotSecretValue(class) and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if c and c.colorStr then return format("|c%s%s|r", c.colorStr, name) end
         return format("%s", name)
     end
@@ -725,14 +725,14 @@ do
         local g = ns.Global and ns.Global()
         if (token == "MANA" or ptype == 0) and g and g.manaColor then return Hex(g.manaColor) end
         local pc = oUF.colors.power
-        local c = (token and oUF:NotSecretValue(token) and pc[token]) or (oUF:NotSecretValue(ptype) and pc[ptype]) or pc.MANA
+        local c = (oUF:NotSecretValue(token) and token and pc[token]) or (oUF:NotSecretValue(ptype) and pc[ptype]) or pc.MANA
         return Hex(c)
     end
     -- class colour for players, reaction colour for NPCs
     local function UnitHex(u)
         if UnitIsPlayer(u) then
             local _, class = UnitClass(u)
-            if class and oUF:NotSecretValue(class) then
+            if oUF:NotSecretValue(class) and class then
                 local c = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or oUF.colors.class[class]
                 if c then return Hex(c) end
             elseif class and C_ClassColor and C_ClassColor.GetClassColor then
@@ -741,7 +741,7 @@ do
             end
         else
             local r = UnitReaction(u, "player")
-            if r and oUF:NotSecretValue(r) and oUF.colors.reaction[r] then return Hex(oUF.colors.reaction[r]) end
+            if oUF:NotSecretValue(r) and r and oUF.colors.reaction[r] then return Hex(oUF.colors.reaction[r]) end
         end
         return "|cffcccccc"
     end
@@ -811,8 +811,8 @@ do
     local function ShortName(n)
         return function(u)
             local name = UnitName(u)
+            if not oUF:NotSecretValue(name) then return name end   -- secret test before any compare (0.12.1)
             if name == nil then return end
-            if not oUF:NotSecretValue(name) then return name end
             local friend = UnitIsFriend(u, "player")
             if oUF:NotSecretValue(friend) and friend then return Cut(name, n) end
             return name
@@ -827,7 +827,7 @@ do
     if oUF.Tags.SharedEvents then oUF.Tags.SharedEvents.PLAYER_ROLES_ASSIGNED = true end
     Methods["fuf:healermana"] = function(u)
         local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(u)
-        if not (role and oUF:NotSecretValue(role) and role == "HEALER") then return end
+        if not (oUF:NotSecretValue(role) and role and role == "HEALER") then return end
         if UnitInPartyIsAI then
             local ai = UnitInPartyIsAI(u)
             if oUF:NotSecretValue(ai) and ai then return end
@@ -852,7 +852,7 @@ do
         if ok and hasUI and isHunter and oUF:NotSecretValue(same) and same then
             local fn = (C_PetInfo and C_PetInfo.GetPetHappiness) or GetPetHappiness
             local h = fn and fn()
-            if h and oUF:NotSecretValue(h) and HAPPY_COLORS[h] then
+            if oUF:NotSecretValue(h) and h and HAPPY_COLORS[h] then
                 return Hex(HAPPY_COLORS[h]) .. (_G["PET_HAPPINESS" .. h] or ({ "Unhappy", "Content", "Happy" })[h]) .. "|r"
             end
         end

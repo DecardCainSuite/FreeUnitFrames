@@ -1,6 +1,9 @@
 ## Free Unit Frames 0.12.1
 
 - **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too. The show/hide rule also reads the party and raid members themselves, because the game's "in a group" test keeps its pre-fight answer until the fight ends.
+- **Clicks with "cast on key down"**: unit frames and healer click spells act on the mouse release even when that game option is on.
+- **Hidden numbers in combat**: weapon enchant timers and poison charges keep showing when the game hides their values in a fight; name, colour, role and pet happiness texts check for hidden values before anything else; the dispel highlight no longer stops on a hidden debuff type.
+- **Preview in combat**: the options preview waits for the end of the fight before resizing or showing itself.
 
 ## Free Unit Frames 0.12.0
 

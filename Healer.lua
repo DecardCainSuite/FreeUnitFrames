@@ -143,8 +143,8 @@ local function Dispellable(unit)
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) or not unit then return nil end
     local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, 1, "HARMFUL|RAID_PLAYER_DISPELLABLE")
     if not ok or a == nil then return nil end
-    local t = a.dispelName
-    if issecretvalue and issecretvalue(t) then t = nil end
+    local okt, t = pcall(function() return a.dispelName end)   -- 0.12.1: payload may be secret
+    if not okt or (issecretvalue and issecretvalue(t)) then t = nil end
     return COLOR[t] or { 0.75, 0.35, 1 }
 end
 function ns.UpdateDispelGlows(onlyUnit)

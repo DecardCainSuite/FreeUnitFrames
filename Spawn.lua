@@ -850,6 +850,19 @@ function ns.UpdatePreview(key, maxW)
     local cfg = ns.Unit(key)
     if not cfg then return end
     f.fufKey = key
+    if InCombatLockdown() then   -- 0.12.1: secure preview frame: no scale / show in combat, redo after
+        ns.previewPending = { key, maxW }
+        if not ns.previewWait then
+            ns.previewWait = CreateFrame("Frame")
+            ns.previewWait:SetScript("OnEvent", function(w)
+                w:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                local p = ns.previewPending; ns.previewPending = nil
+                if p then ns.UpdatePreview(p[1], p[2]) end
+            end)
+        end
+        ns.previewWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
     local w = cfg.width or 200
     local s = ns.UnitScale(key)
     if maxW and w * s > maxW then s = maxW / w end
