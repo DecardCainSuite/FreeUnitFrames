@@ -1129,6 +1129,9 @@ end
 -- ------------------------------------------------------------ build (style function)
 local function Style(frame, unit)
     frame:RegisterForClicks("AnyUp")
+    -- 06/12 (EllesmereUI): up-only secure buttons must say so, or "cast on key down" makes them act on a press
+    -- they never receive
+    if not InCombatLockdown() then frame:SetAttribute("useOnKeyDown", false) end
     if ns.IsSpawningPreview and ns.IsSpawningPreview() then frame.fufIsPreview = true end
     -- HookScript: group frames use the secure enter/leave handlers of their header
     -- unit tooltip on mouse-over (own handler: the Blizzard one is not there on every client)

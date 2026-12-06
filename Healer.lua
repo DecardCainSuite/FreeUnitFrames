@@ -94,6 +94,7 @@ function ns.ApplyHealerFrame(f)
         end
     end
     if f.RegisterForClicks then f:RegisterForClicks("AnyUp") end
+    f:SetAttribute("useOnKeyDown", false)   -- 06/12: up-only clicks (see Layout.lua Style)
 end
 
 -- every party / raid frame (the headers' children)
