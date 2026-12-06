@@ -39,11 +39,11 @@ Not sure where to start? Open the options, click **Apply ElvUI dark** on the Gen
 | **Texts** | As many texts as you want per frame. Ready-made formats (name, level, health, percent, mana, target name…) or your own tags. Own font, size, colour, outline, anchor, offsets and max width for each. |
 | **Portraits** | 3D model, 2D portrait or class icon. Inside the frame, behind the bars or detached at any size. 3D camera: zoom, distance, position, rotation, pause, background on or off. |
 | **Auras** | Buffs and debuffs with presets: everything (Blizzard-like), mine only, others only, what I can dispel, raid-relevant, crowd control, defensive cooldowns, short effects… Then size, per row, growth, spacing, duration numbers, stacks and border colour by type. |
-| **Castbar** | Size, offsets, icon, spell name, cast time, colours (including uninterruptible) and border. |
-| **Indicators** | Raid marker, leader, ready check, combat and resting icons, threat outline. |
+| **Castbar** | Size, offsets, icon, spell name, cast time, colours (including uninterruptible) and border. A failed or interrupted cast stays a moment in red, and the game's own cast bar is hidden while yours is on. |
+| **Indicators** | Raid marker, leader, ready check, combat and resting icons, **group role** (tank, healer, damage), threat outline. |
 | **Combo points** | Seven styles: bars, squares, circles, diamonds, stars, vertical, and animated tally marks drawn stroke by stroke (hand-drawn, pencil, chalk or plain lines). Colours, empty points, outline, animation, and placement on the player, the target or anywhere on screen. They refresh instantly when you change target. |
 | **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. |
-| **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. |
+| **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. **Invites, joins and leaves show at once, even in combat.** |
 
 ## Healer tools (work in progress)
 
