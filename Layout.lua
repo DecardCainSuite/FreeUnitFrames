@@ -638,7 +638,7 @@ local function ApplyAurasContainer(frame, key, c, buffsEl)
     if anchor ~= frame then anchor.fufPreviewOf = "Buffs" end
     -- unit first, and shown: the container only builds its groups while it is shown (as in ElvUI)
     local unit = frame.unit or frame:GetAttribute("unit")
-    ct:SetUnit(unit or "")
+    ct:SetUnit(unit or ""); ct.fufUnit = unit or ""
     if ct.SetEnabled then ct:SetEnabled(true) end
     ct:Show()
     -- flow layout
@@ -690,7 +690,7 @@ local function ContainersUpdate(self)
     for _, key in ipairs({ "Buffs", "Debuffs" }) do
         local ct = self[key]
         if ct and ct.fufCfg and ct.fufCfg.enable and ct:IsShown() then
-            ct:SetUnit(unit or "")
+            if ct.fufUnit ~= (unit or "") then ct:SetUnit(unit or ""); ct.fufUnit = unit or "" end   -- only on a new unit
             if ct.UpdateAllAuras then ct:UpdateAllAuras() end
         end
     end

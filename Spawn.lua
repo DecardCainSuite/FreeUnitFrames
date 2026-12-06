@@ -185,6 +185,14 @@ local function ApplyHeaderAttributes(header, key)
     local cfg = ns.Unit(key)
     local g = cfg.group
     local gr = GROWTH[g.growth] or GROWTH.DOWN
+    -- 0.12.1: a new growth direction uses other anchor points; the header only adds its own, so the children's
+    -- old anchors are cleared first (out of combat), as ElvUI does
+    if not InCombatLockdown() then
+        for i = 1, select("#", header:GetChildren()) do
+            local child = select(i, header:GetChildren())
+            if child and child.fufKey then child:ClearAllPoints() end
+        end
+    end
     header:SetAttribute("oUF-initialConfigFunction", ConfigFunc(cfg))
     header:SetAttribute("point", gr.point)
     header:SetAttribute("xOffset", gr.x * g.spacing)
