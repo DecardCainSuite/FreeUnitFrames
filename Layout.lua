@@ -1459,11 +1459,31 @@ local function ApplyPreviewSim(frame, cfg)
     frame:SetAlpha(1)
 end
 
+-- 0.12.1: the game's own player cast bar is hidden while our player cast bar is on ("Hide game frames"): by alpha
+-- only, kept at 0 through a SetAlpha hook (it fades itself in and out); oUF only hides the player frame
+local nativeCastHidden = {}
+function ns.HideNativeCastbar(hide)
+    for _, n in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame" }) do
+        local f = _G[n]
+        if f and f.SetAlpha then
+            if nativeCastHidden[f] == nil then
+                hooksecurefunc(f, "SetAlpha", function(self, a)
+                    if nativeCastHidden[self] and a ~= 0 then self:SetAlpha(0) end
+                end)
+            end
+            nativeCastHidden[f] = hide and true or false
+            f:SetAlpha(hide and 0 or 1)
+        end
+    end
+end
 function ns.ApplyFrame(frame)
     local key = frame.fufKey
     local cfg = ns.Unit(key)
     local g = ns.Global()
     if not cfg then return end
+    if key == "player" and frame ~= ns.previewFrame then
+        ns.HideNativeCastbar((g and g.hideBlizzard ~= false) and cfg.enable ~= false and cfg.castbar and cfg.castbar.enable and true or false)
+    end
 
     if not InCombatLockdown() then frame:SetSize(cfg.width, cfg.height) end
 
