@@ -1305,6 +1305,8 @@ local function Build()
         { "readyCheck", "Ready check", icon = { "Interface\\RaidFrame\\ReadyCheck-Ready" } },
         { "combat", "Combat", icon = { "Interface\\CharacterFrame\\UI-StateIcon", 0.5, 1, 0, 0.49 } },
         { "resting", "Resting", icon = { "Interface\\CharacterFrame\\UI-StateIcon", 0, 0.5, 0, 0.421875 } },
+        { "pvp", "PvP flag", icon = { "Interface\\TargetingFrame\\UI-PVP-FFA" } },
+        { "classif", "Elite / rare" },
     }
     local IP = function(field) return function() return sub.ind .. "." .. field end end
     local isel = Segmented(p, IND, COLW + 40, function() return sub.ind end, function(v) sub.ind = v; frame:Refresh() end, 28)
@@ -1322,6 +1324,14 @@ local function Build()
     Hint(p, "A coloured glow around the frame: yellow, orange, then red as threat rises.", RX, y(3) + 4, COLW)
     Caption(p, "Preview", RX, y(5))
     Hint(p, "\"Test frames\" or \"Unlock\" shows sample icons (skull, leader crown, role, ready check, combat, resting) so you can place them. The real icons come back afterwards.", RX, y(5) - 18, COLW)
+
+    -- pet XP bar (hunter pets), under the pet frame
+    local petOnly = function() return scope == "pet" end
+    Caption(p, "Pet XP bar", RX, y(7), petOnly)
+    SwitchRow(p, "Show pet XP bar", RX, y(8), COLW, "petXP.enable", petOnly)
+    SliderRow(p, "Height", RX, y(9), COLW, "petXP.height", { lo = 1, hi = 20, step = 1, parse = positive }, petOnly)
+    ColorRow(p, "Bar colour", RX, y(10), COLW, "petXP.color", false, nil, petOnly)
+    Hint(p, "Your hunter pet's experience, in a thin bar under the pet frame. Hidden when there is nothing to show.", RX, y(11) + 4, COLW, petOnly)
 
     -- ---------------- Group
     p = pages.group

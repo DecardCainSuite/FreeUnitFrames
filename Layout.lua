@@ -1135,6 +1135,104 @@ function ns.SimClassColor(frame)
 end
 
 -- ------------------------------------------------------------ build (style function)
+-- ------------------------------------------------------------ elite / rare dragon, pet XP bar (0.13.0)
+local CLASSIF_ATLAS = { elite = "nameplates-icon-elite-gold", worldboss = "nameplates-icon-elite-gold",
+                        rare = "nameplates-icon-elite-silver", rareelite = "nameplates-icon-elite-silver" }
+
+-- the dragon of an elite or rare unit: shown on its frame, sample dragon in test / unlock mode
+local function ClassifShow(frame)
+    local el, c = frame.fufClassif, frame.fufClassifCfg
+    if not el then return end
+    local atlas
+    if c and c.enable then
+        if Samples(frame) then
+            atlas = CLASSIF_ATLAS.elite
+        elseif frame.unit and UnitExists(frame.unit) then
+            local cl = UnitClassification(frame.unit)
+            if cl and oUF:NotSecretValue(cl) then atlas = CLASSIF_ATLAS[cl] end
+        end
+    end
+    if atlas then
+        el:SetAtlas(atlas)
+        el:Show()
+    else
+        el:Hide()
+    end
+end
+
+local function BuildClassif(frame)
+    local el = Indicator(frame)
+    el:Hide()
+    frame.fufClassif = el
+    local ev = CreateFrame("Frame", nil, frame)
+    for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT",
+                         "UNIT_CLASSIFICATION_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+        ev:RegisterEvent(e)
+    end
+    ev:SetScript("OnEvent", function(_, event, unit)
+        if event == "UNIT_CLASSIFICATION_CHANGED" and unit ~= frame.unit then return end
+        ClassifShow(frame)
+    end)
+end
+
+function ns.ApplyClassif(frame, c)
+    local el = frame.fufClassif
+    if not el then return end
+    frame.fufClassifCfg = c
+    if c and c.enable then
+        el:ClearAllPoints()
+        el:SetSize(c.size, c.size)
+        el:SetPoint("CENTER", frame, c.point, c.x, c.y)
+    end
+    ClassifShow(frame)
+end
+
+-- hunter pet experience: a thin bar under the pet frame, hidden when there is nothing to show
+local function BuildPetXP(frame)
+    local xp = Bar(frame, frame:GetName() and (frame:GetName() .. "PetXP") or nil)
+    xp:SetMinMaxValues(0, 1)
+    xp:SetValue(0)
+    xp:Hide()
+    frame.fufPetXP = xp
+    local ev = CreateFrame("Frame", nil, frame)
+    for _, e in ipairs({ "UNIT_PET_EXPERIENCE", "PET_UI_UPDATE", "PLAYER_ENTERING_WORLD" }) do ev:RegisterEvent(e) end
+    ev:SetScript("OnEvent", function() ns.UpdatePetXP(frame) end)
+end
+
+function ns.UpdatePetXP(frame)
+    local xp, c = frame.fufPetXP, frame.fufPetXPCfg
+    if not (xp and c and c.enable) then return end
+    local cur, max
+    if Samples(frame) then
+        cur, max = 60, 100
+    elseif UnitExists("pet") and GetPetExperience then
+        local ok, a, b = pcall(GetPetExperience)
+        if ok then cur, max = a, b end
+    end
+    if cur and max and oUF:NotSecretValue(cur) and oUF:NotSecretValue(max) and max > 0 then
+        xp:SetMinMaxValues(0, max)
+        xp:SetValue(cur)
+        xp:Show()
+    else
+        xp:Hide()
+    end
+end
+
+function ns.ApplyPetXP(frame, c)
+    local xp = frame.fufPetXP
+    if not xp then return end
+    frame.fufPetXPCfg = c
+    if not (c and c.enable) then xp:Hide(); return end
+    xp:ClearAllPoints()
+    xp:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -1)
+    xp:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1)
+    xp:SetHeight(c.height or 3)
+    local col = c.color or { 0.55, 0.35, 0.90 }
+    xp:SetStatusBarColor(col[1], col[2], col[3])
+    xp.bg:SetVertexColor(0.06, 0.06, 0.07, 0.8)
+    ns.UpdatePetXP(frame)
+end
+
 local function Style(frame, unit)
     frame:RegisterForClicks("AnyUp")
     -- 06/12 (EllesmereUI): up-only secure buttons must say so, or "cast on key down" makes them act on a press
@@ -1240,6 +1338,9 @@ local function Style(frame, unit)
         frame.CombatIndicator = Indicator(frame)
         frame.RestingIndicator = Indicator(frame)
     end
+    frame.PvPIndicator = Indicator(frame)
+    BuildClassif(frame)
+    if key == "pet" then BuildPetXP(frame) end
     frame.Range = { insideAlpha = 1, outsideAlpha = 0.45 }
 
     ns.RegisterFrame(frame)
@@ -1694,7 +1795,10 @@ function ns.ApplyFrame(frame)
     PlaceIndicator(frame, frame.ReadyCheckIndicator, "ReadyCheckIndicator", cfg.readyCheck)
     PlaceIndicator(frame, frame.CombatIndicator, "CombatIndicator", cfg.combat)
     PlaceIndicator(frame, frame.RestingIndicator, "RestingIndicator", cfg.resting)
+    PlaceIndicator(frame, frame.PvPIndicator, "PvPIndicator", cfg.pvp)
+    ns.ApplyClassif(frame, cfg.classif)
     if key == "pet" and not frame.fufIsPreview and ns.ApplyHappiness then ns.ApplyHappiness(frame) end
+    if frame.fufPetXP then ns.ApplyPetXP(frame, cfg.petXP) end
 
     SetElement(frame, "ThreatIndicator", cfg.threat.enable)
     if not cfg.threat.enable then frame.ThreatIndicator:Hide() end

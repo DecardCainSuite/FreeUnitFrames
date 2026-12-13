@@ -145,6 +145,9 @@ local BASE = {
     role      = { enable = false, size = 14, point = "TOPRIGHT", x = -2, y = 8 },   -- group role (tank / healer / damage)
     combat    = { enable = false, size = 18, point = "CENTER", x = 0, y = 0 },
     resting   = { enable = false, size = 18, point = "TOPLEFT", x = -6, y = 8 },
+    -- 0.13.0: faction PvP flag (oUF PvPIndicator) and the elite / rare dragon (LEFT-side corner by default)
+    pvp       = { enable = false, size = 20, point = "TOPRIGHT", x = 4, y = 8 },
+    classif   = { enable = false, size = 20, point = "RIGHT", x = 16, y = 0 },
     readyCheck = { enable = true, size = 18, point = "CENTER", x = 0, y = 0 },
     threat    = { enable = true },
     range     = { enable = false, alpha = 0.45 },
@@ -162,6 +165,8 @@ local BASE = {
     -- hunter pet happiness: an icon on the pet frame (FRAME) or anywhere on the screen (SCREEN)
     happiness = { enable = false, style = "FACE", size = 20, place = "FRAME", point = "LEFT", x = -4, y = 0,
                   screen = { "CENTER", -485, -150 }, hideHappy = false, tooltip = true },
+    -- 0.13.0: hunter pet experience, a thin bar just under the pet frame
+    petXP = { enable = false, height = 3, color = { 0.55, 0.35, 0.90 } },
 }
 
 BASE.buffs.enchants = enchants()
@@ -172,6 +177,7 @@ local OVERRIDES = {
         texts = { level = { enable = false } },
         castbar = { enable = true },
         combat = { enable = true }, resting = { enable = true },
+        pvp = { enable = true },
         classPower = { enable = true },
         debuffs = { enable = true, filter = "all" },
     },
@@ -179,6 +185,7 @@ local OVERRIDES = {
         pos = { "CENTER", 310, -190 },
         castbar = { enable = true },
         buffs = { enable = true, side = "BOTTOM", growthY = "DOWN", y = -4 },
+        pvp = { enable = true }, classif = { enable = true },
         debuffs = { enable = true, filter = "mine" },
         range = { enable = true },
     },
@@ -192,6 +199,7 @@ local OVERRIDES = {
         width = 180, height = 30, pos = { "CENTER", 310, -275 },
         castbar = { enable = true },
         debuffs = { enable = true, size = 22, filter = "mine" },
+        pvp = { enable = true }, classif = { enable = true },
         texts = { level = { enable = false } },
         range = { enable = true },
     },
@@ -207,6 +215,7 @@ local OVERRIDES = {
         texts = { health = { enable = false }, level = { enable = false } },
         range = { enable = true },
         happiness = { enable = true },
+        petXP = { enable = true },
     },
     party = {
         width = 190, height = 40, pos = { "LEFT", 30, 120 },
@@ -236,6 +245,7 @@ local OVERRIDES = {
     boss = {
         width = 200, height = 36, pos = { "RIGHT", -260, 160 },
         castbar = { enable = true },
+        classif = { enable = true },
         debuffs = { enable = true, filter = "mine", side = "LEFT", growthX = "LEFT", growthY = "DOWN", x = -4, y = 0, size = 24, perRow = 5 },
         range = { enable = true },
         group = { growth = "DOWN", spacing = 34 },
@@ -499,7 +509,7 @@ ns.TAB_KEYS = {
     castbar = { "castbar" },
     detach = { "power.detach", "power.detAnchor", "power.detX", "power.detY", "power.detW", "power.detH", "power.screen", "power.border",
                "castbar.onScreen", "castbar.screen" },
-    indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "threat", "range" },
+    indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "pvp", "classif", "petXP", "threat", "range" },
     happiness = { "happiness" },
     group = { "group" },
 }
