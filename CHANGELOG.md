@@ -1,27 +1,6 @@
-## Free Unit Frames 0.12.1
+## Free Unit Frames 0.13.0
 
-- **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too. The show/hide rule also reads the party and raid members themselves, because the game's "in a group" test keeps its pre-fight answer until the fight ends.
-- **Clicks with "cast on key down"**: unit frames and healer click spells act on the mouse release even when that game option is on.
-- **Hidden numbers in combat**: weapon enchant timers and poison charges keep showing when the game hides their values in a fight; name, colour, role and pet happiness texts check for hidden values before anything else; the dispel highlight no longer stops on a hidden debuff type.
-- **Game's cast bar hidden**: while the player frame's own cast bar is on (and "Hide game frames" is on), the game's cast bar no longer shows as well (its "Interrupted" fade included); a failed or interrupted cast stays a moment on our bar in red.
-- **Group growth**: changing the direction party or raid frames grow in no longer leaves frames at their old places.
-- **Lighter auras**: buff and debuff rows are only pointed at a unit again when the unit changes.
-- **Preview in combat**: the options preview waits for the end of the fight before resizing or showing itself.
-
-## Free Unit Frames 0.12.0
-
-- **Profiles under your full name**: names have a space on this server and the game gave the first name only, so two characters with the same first name (Decard Exe, Decard Cainn) shared their profile. Each character is now known by its full name and takes over the profile it had (its own copy when it was its old personal profile).
-- **Windows in combat**: the options window closes when a fight starts and opens again when it ends (open in a fight, it could not be closed and Escape only emptied it).
-- **Unlock all**: this addon's move mode now also opens and closes with Free Hub's "Unlock all frames" button (or /free unlock, /free lock); its own unlock stays as before.
-- **Healer tools (work in progress, off by default)**: General › Healer. On party and raid frames: a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click (DISPEL), a coloured frame around a member who has something you can dispel, and up to three "mouseover" macros to put on your bars. Not yet tried in a real group.
-
-## Free Unit Frames 0.11.0
-
-- **Options window**: the tabs became a side list under the unit cards, with the path (unit › page) above the page; labels have a wider column and are cut with a tooltip instead of running under the controls.
-- Profiles: a character whose realm the game never gives (seen on this server) keeps its own profile; the Free UI layout could land on a profile shared by such characters.
-- Fix: the options preview no longer stops with an error when a sample text uses a value the game keeps hidden ("attempt to compare a secret string value").
-- New role icon (tank, healer, damage) on group frames: Indicators tab, "Role". On by default for Party and Raid, can be turned on for any frame.
-- Fix: inviting someone while in combat no longer leaves the party frames hidden until the fight ends. Group frames are now created ahead of time, out of combat.
-- New layout preset "Free UI": sizes, places, colours, texts, auras, castbars and icons of every frame (General tab > Layout presets, or /fuf preset freeui). It replaces the settings of the current profile: make a new profile first to keep yours. Free UI puts the frames at the places computed for your screen in one go, class resource above the cast bar included.
-- New texts: [fuf:hpshort] (156.4K), [fuf:perhpn] and [fuf:perppn] (percent as a number; power hidden when empty or full), [fuf:perppnc] (in the power colour), [fuf:targetnamec], [fuf:name5] / [fuf:name10] (short names for friends), [fuf:healermana] and [fuf:pethappy].
-- New settings used by the preset: opacity of the health fill, castbar background colour and spark, mana colour, role icon for tanks and healers only.
+- **PvP flag**: the faction PvP flag shows on the player and target frames. Indicators tab, "PvP flag" (size, anchor and offsets like the other icons).
+- **Elite and rare marker**: an elite dragon (gold) or a rare dragon (silver) shows beside the target, focus and boss frames, and/or a gold or silver edge around the frame (Indicators tab, "Elite / rare", Outline). The name tag [classification] also writes Elite, Rare, Rare Elite or Boss.
+- **Pet experience bar**: a thin bar under the pet frame shows your hunter pet's experience. Indicators tab, "Pet XP bar": on, height, width, colour, offsets, or free on the screen (drag it in unlock mode). Hidden when there is nothing to show.
+- **Game's cast bar**: General tab, "Show the game's cast bar too" (off by default, as before). Changes apply after a /reload.
