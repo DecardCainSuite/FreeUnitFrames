@@ -147,7 +147,7 @@ local BASE = {
     resting   = { enable = false, size = 18, point = "TOPLEFT", x = -6, y = 8 },
     -- 0.13.0: faction PvP flag (oUF PvPIndicator) and the elite / rare dragon (LEFT-side corner by default)
     pvp       = { enable = false, size = 20, point = "TOPRIGHT", x = 4, y = 8 },
-    classif   = { enable = false, size = 20, point = "RIGHT", x = 16, y = 0 },
+    classif   = { enable = false, size = 20, point = "RIGHT", x = 16, y = 0, outline = false },   -- outline: a coloured frame edge
     readyCheck = { enable = true, size = 18, point = "CENTER", x = 0, y = 0 },
     threat    = { enable = true },
     range     = { enable = false, alpha = 0.45 },
@@ -166,7 +166,8 @@ local BASE = {
     happiness = { enable = false, style = "FACE", size = 20, place = "FRAME", point = "LEFT", x = -4, y = 0,
                   screen = { "CENTER", -485, -150 }, hideHappy = false, tooltip = true },
     -- 0.13.0: hunter pet experience, a thin bar just under the pet frame
-    petXP = { enable = false, height = 3, color = { 0.55, 0.35, 0.90 } },
+    petXP = { enable = false, height = 3, width = 0, x = 0, y = -1, color = { 0.55, 0.35, 0.90 },
+              onScreen = false, screen = { "CENTER", 0, -220 } },   -- onScreen: a mover, free on the screen
 }
 
 BASE.buffs.enchants = enchants()
@@ -185,7 +186,7 @@ local OVERRIDES = {
         pos = { "CENTER", 310, -190 },
         castbar = { enable = true },
         buffs = { enable = true, side = "BOTTOM", growthY = "DOWN", y = -4 },
-        pvp = { enable = true }, classif = { enable = true },
+        pvp = { enable = true }, classif = { enable = true, outline = true },
         debuffs = { enable = true, filter = "mine" },
         range = { enable = true },
     },
@@ -199,7 +200,7 @@ local OVERRIDES = {
         width = 180, height = 30, pos = { "CENTER", 310, -275 },
         castbar = { enable = true },
         debuffs = { enable = true, size = 22, filter = "mine" },
-        pvp = { enable = true }, classif = { enable = true },
+        pvp = { enable = true }, classif = { enable = true, outline = true },
         texts = { level = { enable = false } },
         range = { enable = true },
     },
@@ -245,7 +246,7 @@ local OVERRIDES = {
     boss = {
         width = 200, height = 36, pos = { "RIGHT", -260, 160 },
         castbar = { enable = true },
-        classif = { enable = true },
+        classif = { enable = true, outline = true },
         debuffs = { enable = true, filter = "mine", side = "LEFT", growthX = "LEFT", growthY = "DOWN", x = -4, y = 0, size = 24, perRow = 5 },
         range = { enable = true },
         group = { growth = "DOWN", spacing = 34 },
@@ -263,6 +264,7 @@ local GLOBAL_DEFAULTS = {
     border = true,
     borderSize = 1,
     hideBlizzard = true,
+    keepBlizzardCast = false,   -- 0.13.0: show the game's own cast bar too (the castbar of the player frame stays)
     scale = 1,                  -- size of every frame (each frame can add its own scale)
 }
 

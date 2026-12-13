@@ -606,8 +606,8 @@ local function Mover(key)
 end
 
 -- movers for bars that float freely on the screen (power, castbar, combo points of single frames)
-local BAR_LABEL = { power = "power", castbar = "castbar", classPower = "combo points", enchants = "weapon enchants", happiness = "happiness" }
-local BAR_KINDS = { "power", "castbar", "classPower", "enchants", "happiness" }
+local BAR_LABEL = { power = "power", castbar = "castbar", classPower = "combo points", enchants = "weapon enchants", happiness = "happiness", petXP = "pet XP" }
+local BAR_KINDS = { "power", "castbar", "classPower", "enchants", "happiness", "petXP" }
 -- the settings table of a floating element (weapon enchants live inside the buffs settings)
 local function BarCfg(cfg, which)
     if which == "enchants" then return cfg.buffs and cfg.buffs.enchants end
@@ -618,6 +618,7 @@ local function BarRegion(f, which)
     elseif which == "castbar" then return f.Castbar
     elseif which == "enchants" then return f.fufEnchants
     elseif which == "happiness" then return ns.HappinessFrame and ns.HappinessFrame()
+    elseif which == "petXP" then return f.fufPetXP
     else return f.ClassPower and f.ClassPower.fufHolder end
 end
 local function BarFloating(cfg, which)

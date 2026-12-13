@@ -1135,28 +1135,43 @@ function ns.SimClassColor(frame)
 end
 
 -- ------------------------------------------------------------ build (style function)
--- ------------------------------------------------------------ elite / rare dragon, pet XP bar (0.13.0)
+-- ------------------------------------------------------------ elite / rare marker, pet XP bar (0.13.0)
 local CLASSIF_ATLAS = { elite = "nameplates-icon-elite-gold", worldboss = "nameplates-icon-elite-gold",
                         rare = "nameplates-icon-elite-silver", rareelite = "nameplates-icon-elite-silver" }
+-- outline colour: gold for elite and boss, silver for rare
+local CLASSIF_RGB = { elite = { 1, 0.82, 0.2 }, worldboss = { 1, 0.82, 0.2 },
+                      rare = { 0.78, 0.82, 0.88 }, rareelite = { 0.78, 0.82, 0.88 } }
 
--- the dragon of an elite or rare unit: shown on its frame, sample dragon in test / unlock mode
+-- the unit's classification ("elite", "rare", "rareelite", "worldboss", "normal"...); a sample in test mode
+local function ClassifKind(frame)
+    if Samples(frame) then return "elite" end
+    if frame.unit and UnitExists(frame.unit) then
+        local cl = UnitClassification(frame.unit)
+        if cl and oUF:NotSecretValue(cl) then return cl end
+    end
+end
+
+-- the dragon beside the frame (Show) and the coloured edge around it (Outline)
 local function ClassifShow(frame)
-    local el, c = frame.fufClassif, frame.fufClassifCfg
-    if not el then return end
-    local atlas
-    if c and c.enable then
-        if Samples(frame) then
-            atlas = CLASSIF_ATLAS.elite
-        elseif frame.unit and UnitExists(frame.unit) then
-            local cl = UnitClassification(frame.unit)
-            if cl and oUF:NotSecretValue(cl) then atlas = CLASSIF_ATLAS[cl] end
+    local c = frame.fufClassifCfg
+    local kind = c and (c.enable or c.outline) and ClassifKind(frame) or nil
+    local el, ol = frame.fufClassif, frame.fufRarityOutline
+    if el then
+        if c and c.enable and kind and CLASSIF_ATLAS[kind] then
+            el:SetAtlas(CLASSIF_ATLAS[kind])
+            el:Show()
+        else
+            el:Hide()
         end
     end
-    if atlas then
-        el:SetAtlas(atlas)
-        el:Show()
-    else
-        el:Hide()
+    if ol then
+        local rgb = c and c.outline and kind and CLASSIF_RGB[kind]
+        if rgb then
+            EdgeColor(ol, rgb[1], rgb[2], rgb[3], 1)
+            ol:Show()
+        else
+            ol:Hide()
+        end
     end
 end
 
@@ -1164,6 +1179,13 @@ local function BuildClassif(frame)
     local el = Indicator(frame)
     el:Hide()
     frame.fufClassif = el
+    local ol = CreateFrame("Frame", nil, frame)
+    ol:SetPoint("TOPLEFT", -1, 1)
+    ol:SetPoint("BOTTOMRIGHT", 1, -1)
+    ol:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+    Edges(ol, "BACKGROUND", 2)
+    ol:Hide()
+    frame.fufRarityOutline = ol
     local ev = CreateFrame("Frame", nil, frame)
     for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT",
                          "UNIT_CLASSIFICATION_CHANGED", "PLAYER_ENTERING_WORLD" }) do
@@ -1187,7 +1209,7 @@ function ns.ApplyClassif(frame, c)
     ClassifShow(frame)
 end
 
--- hunter pet experience: a thin bar under the pet frame, hidden when there is nothing to show
+-- hunter pet experience: a thin bar under the pet frame, or free on the screen (a mover in unlock mode)
 local function BuildPetXP(frame)
     local xp = Bar(frame, frame:GetName() and (frame:GetName() .. "PetXP") or nil)
     xp:SetMinMaxValues(0, 1)
@@ -1223,10 +1245,21 @@ function ns.ApplyPetXP(frame, c)
     if not xp then return end
     frame.fufPetXPCfg = c
     if not (c and c.enable) then xp:Hide(); return end
+    local h = c.height or 3
+    local w = (c.width and c.width > 0) and c.width or nil
     xp:ClearAllPoints()
-    xp:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -1)
-    xp:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -1)
-    xp:SetHeight(c.height or 3)
+    if c.onScreen and Floats(frame) then
+        PlaceOnScreen(xp, c.screen or { "CENTER", 0, -220 }, frame.fufKey)
+        xp:SetSize(w or frame:GetWidth(), h)
+    else
+        xp:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", c.x or 0, c.y or -1)
+        if w then
+            xp:SetSize(w, h)
+        else
+            xp:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", c.x or 0, c.y or -1)
+            xp:SetHeight(h)
+        end
+    end
     local col = c.color or { 0.55, 0.35, 0.90 }
     xp:SetStatusBarColor(col[1], col[2], col[3])
     xp.bg:SetVertexColor(0.06, 0.06, 0.07, 0.8)
@@ -1438,6 +1471,7 @@ local PREVIEW = {
     ReadyCheckIndicator = { "Interface\\RaidFrame\\ReadyCheck-Ready", 0, 1, 0, 1 },
     CombatIndicator     = { "Interface\\CharacterFrame\\UI-StateIcon", 0.5, 1, 0, 0.49 },
     RestingIndicator    = { "Interface\\CharacterFrame\\UI-StateIcon", 0, 0.5, 0, 0.421875 },
+    PvPIndicator        = { "Interface\\TargetingFrame\\UI-PVP-FFA", 0, 1, 0, 1 },
 }
 local function PlaceIndicator(frame, el, name, c, enabledFor)
     if not el then return end
@@ -1595,7 +1629,7 @@ function ns.ApplyFrame(frame)
     local g = ns.Global()
     if not cfg then return end
     if key == "player" and frame ~= ns.previewFrame then
-        ns.HideNativeCastbar((g and g.hideBlizzard ~= false) and cfg.enable ~= false and cfg.castbar and cfg.castbar.enable and true or false)
+        ns.HideNativeCastbar((g and g.hideBlizzard ~= false) and not (g and g.keepBlizzardCast) and cfg.enable ~= false and cfg.castbar and cfg.castbar.enable and true or false)
     end
 
     if not InCombatLockdown() then frame:SetSize(cfg.width, cfg.height) end

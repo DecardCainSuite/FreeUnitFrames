@@ -817,7 +817,9 @@ local function Build()
     Label(mm, "Minimap button")
     local mmSwitch = Switch(mm, function() return not ns.GetDB().minimap.hide end, function(v) if ns.SetMinimapShown then ns.SetMinimapShown(v) end; frame:Refresh() end)
     mmSwitch:SetPoint("RIGHT", 0, 0)
-    Hint(p, "Slash commands: /fuf (options), /fuf unlock, /fuf test, /fuf reset. Each frame, portrait, castbar and combo bar can override the border in its own tab.", RX, y(7) - 4, COLW)
+    SwitchRow(p, "Show the game's cast bar too", RX, y(7), COLW, "keepBlizzardCast")
+    Hint(p, "Off: the game's cast bar stays hidden while the player castbar is on. Changes apply after a /reload.", RX, y(8) - 4, COLW)
+    Hint(p, "Slash commands: /fuf (options), /fuf unlock, /fuf test, /fuf reset. Each frame, portrait, castbar and combo bar can override the border in its own tab.", RX, y(9) - 4, COLW)
 
     -- profiles
     local function profileItems(exceptCurrent)
@@ -1318,6 +1320,8 @@ local function Build()
     SliderRow(p, "Offset X", LX, y(5), COLW, IP("x"), { lo = -100, hi = 100, step = 1, parse = any }, indOK)
     SliderRow(p, "Offset Y", LX, y(6), COLW, IP("y"), { lo = -100, hi = 100, step = 1, parse = any }, indOK)
     Hint(p, "Combat and Resting exist on the Player frame only.", LX, y(2) + 4, COLW, function() return not indOK() end)
+    SwitchRow(p, "Outline the frame (gold elite, silver rare)", LX, y(8), COLW, "classif.outline", function() return sub.ind == "classif" end)
+    Hint(p, "Elite / rare: the dragon beside the frame (Show) and a coloured edge around it (Outline). To write it, add [classification] to a text: Elite, Rare, Rare Elite or Boss.", LX, y(9) + 4, COLW, function() return sub.ind == "classif" end)
     Hint(p, "Role: the role picked in the group finder or set by the group leader. No icon while no role is set.", LX, y(7) + 4, COLW, function() return sub.ind == "role" end)
     Caption(p, "Threat", RX, y(2) + 22)
     SwitchRow(p, "Glow when you have threat", RX, y(2), COLW, "threat.enable")
@@ -1325,13 +1329,16 @@ local function Build()
     Caption(p, "Preview", RX, y(5))
     Hint(p, "\"Test frames\" or \"Unlock\" shows sample icons (skull, leader crown, role, ready check, combat, resting) so you can place them. The real icons come back afterwards.", RX, y(5) - 18, COLW)
 
-    -- pet XP bar (hunter pets), under the pet frame
+    -- pet XP bar (hunter pets): under the pet frame, or free on the screen
     local petOnly = function() return scope == "pet" end
     Caption(p, "Pet XP bar", RX, y(7), petOnly)
     SwitchRow(p, "Show pet XP bar", RX, y(8), COLW, "petXP.enable", petOnly)
     SliderRow(p, "Height", RX, y(9), COLW, "petXP.height", { lo = 1, hi = 20, step = 1, parse = positive }, petOnly)
-    ColorRow(p, "Bar colour", RX, y(10), COLW, "petXP.color", false, nil, petOnly)
-    Hint(p, "Your hunter pet's experience, in a thin bar under the pet frame. Hidden when there is nothing to show.", RX, y(11) + 4, COLW, petOnly)
+    SliderRow(p, "Width (0 = frame width)", RX, y(10), COLW, "petXP.width", { lo = 0, hi = 300, step = 1, parse = any }, petOnly)
+    ColorRow(p, "Bar colour", RX, y(11), COLW, "petXP.color", false, nil, petOnly)
+    SwitchRow(p, "On screen (drag to move)", RX, y(12), COLW, "petXP.onScreen", petOnly)
+    SliderRow(p, "Offset X", RX, y(13), COLW, "petXP.x", { lo = -300, hi = 300, step = 1, parse = any }, petOnly)
+    SliderRow(p, "Offset Y", RX, y(14), COLW, "petXP.y", { lo = -300, hi = 300, step = 1, parse = any }, petOnly)
 
     -- ---------------- Group
     p = pages.group
