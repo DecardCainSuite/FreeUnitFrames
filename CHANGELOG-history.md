@@ -2,6 +2,13 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Unit Frames 0.13.0
+
+- **PvP flag**: the faction PvP flag shows on the player and target frames. Indicators tab, "PvP flag" (size, anchor and offsets like the other icons).
+- **Elite and rare marker**: an elite dragon (gold) or a rare dragon (silver) shows beside the target, focus and boss frames, and/or a gold or silver edge around the frame (Indicators tab, "Elite / rare", Outline). The name tag [classification] also writes Elite, Rare, Rare Elite or Boss.
+- **Pet experience bar**: a thin bar under the pet frame shows your hunter pet's experience. Indicators tab, "Pet XP bar": on, height, width, colour, offsets, or free on the screen (drag it in unlock mode). Hidden when there is nothing to show.
+- **Game's cast bar**: General tab, "Show the game's cast bar too" (off by default, as before). Changes apply after a /reload.
+
 ## Free Unit Frames 0.12.1
 
 - **Party and raid frames in combat**: joining a group, a new member or a member leaving during a fight now shows on the frames at once instead of after the fight. The group header now stays shown inside its own container, and only that container is shown or hidden (as ElvUI and other full UIs do), so the game re-reads the group as soon as it changes, in combat too. The show/hide rule also reads the party and raid members themselves, because the game's "in a group" test keeps its pre-fight answer until the fight ends.
