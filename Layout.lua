@@ -503,7 +503,7 @@ local function EnchantUpdate(ef)
             end)
             -- charges (poisons): shown when there is at least one
             b.count:SetText("")
-            if e.showCount then pcall(function()
+            if e.showCount then ns.Safe("charge count", function()   -- errors are logged, not swallowed
                 if not oUF:NotSecretValue(d[3]) then b.count:SetText(d[3]); return end   -- 0.12.1: secret: shown as given, no compare
                 if d[3] and d[3] > 0 then b.count:SetText(d[3]) end
             end) end
