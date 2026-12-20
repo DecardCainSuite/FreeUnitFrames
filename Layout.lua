@@ -153,7 +153,7 @@ local function AuraFilter(_, element, _, button, aura, ...)
     -- duration (5th value after aura in the CustomFilter arguments = duration)
     if f.durationMode ~= "any" or (f.maxDuration or 0) > 0 then
         local duration = select(5, ...)
-        if duration ~= nil and oUF:NotSecretValue(duration) then
+        if oUF:NotSecretValue(duration) and duration ~= nil then
             if f.durationMode == "timed" and duration <= 0 then return false end
             if f.durationMode == "permanent" and duration > 0 then return false end
             if (f.maxDuration or 0) > 0 and duration > f.maxDuration then return false end
@@ -1147,7 +1147,7 @@ local function ClassifKind(frame)
     if Samples(frame) then return "elite" end
     if frame.unit and UnitExists(frame.unit) then
         local cl = UnitClassification(frame.unit)
-        if cl and oUF:NotSecretValue(cl) then return cl end
+        if oUF:NotSecretValue(cl) and cl then return cl end
     end
 end
 
@@ -1231,7 +1231,7 @@ function ns.UpdatePetXP(frame)
         local ok, a, b = pcall(GetPetExperience)
         if ok then cur, max = a, b end
     end
-    if cur and max and oUF:NotSecretValue(cur) and oUF:NotSecretValue(max) and max > 0 then
+    if oUF:NotSecretValue(cur) and oUF:NotSecretValue(max) and cur and max and max > 0 then
         xp:SetMinMaxValues(0, max)
         xp:SetValue(cur)
         xp:Show()
