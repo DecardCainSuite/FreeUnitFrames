@@ -438,7 +438,7 @@ end
 local guard = CreateFrame("Frame")
 guard:RegisterEvent("PLAYER_REGEN_DISABLED")
 guard:SetScript("OnEvent", function()
-    if testMode and not InCombatLockdown() then
+    if testMode then   -- leave test mode when the fight starts (no lockdown test here: it did not hold for this event)
         testMode = false
         ns.UpdateAll()
         if ns.OnChanged then ns.OnChanged() end
