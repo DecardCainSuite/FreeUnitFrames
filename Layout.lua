@@ -477,7 +477,7 @@ local function EnchantUpdate(ef)
                 b.icon:SetTexture(GetInventoryItemTexture("player", ENCHANT_SLOTS[i]))
             end
             b.cd:SetHideCountdownNumbers(not e.showDuration)
-            pcall(function()
+            ns.Safe("weapon enchant swipe", function()   -- errors are logged, not swallowed
                 if ef.fufSample then
                     if not b.fufSampled then
                         b.fufSampled = true

@@ -749,7 +749,7 @@ do
             if oUF:NotSecretValue(class) and class then
                 local c = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or oUF.colors.class[class]
                 if c then return Hex(c) end
-            elseif class and C_ClassColor and C_ClassColor.GetClassColor then
+            elseif oUF:NotSecretValue(class) and class and C_ClassColor and C_ClassColor.GetClassColor then
                 local c = C_ClassColor.GetClassColor(class)
                 if c and c.GenerateHexColorMarkup then return c:GenerateHexColorMarkup() end
             end
@@ -760,7 +760,7 @@ do
         return "|cffcccccc"
     end
     local function Wrap(text, hex)
-        if text == nil then return end
+        if oUF:NotSecretValue(text) and text == nil then return end   -- secret test first, then nil
         if not oUF:NotSecretValue(text) then
             if C_StringUtil and C_StringUtil.WrapString then return C_StringUtil.WrapString(text, hex, "|r") end
             return text
@@ -807,7 +807,7 @@ do
         local t = u .. "target"
         if not UnitExists(t) then return end
         local name = UnitName(t)
-        if name == nil then return end
+        if oUF:NotSecretValue(name) and name == nil then return end   -- secret test first, then nil
         return Wrap(name, UnitHex(t))
     end
     Events["fuf:targetnamec"] = "UNIT_TARGET UNIT_NAME_UPDATE UNIT_FACTION"
