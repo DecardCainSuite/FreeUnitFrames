@@ -117,6 +117,7 @@ end
 ns.GroupFrames = GroupFrames
 
 function ns.ApplyHealerAll()
+    if ns.SyncDispelWatch then ns.SyncDispelWatch() end
     for _, f in ipairs(GroupFrames()) do ns.Safe("healer bindings", ns.ApplyHealerFrame, f) end
     if ns.UpdateDispelGlows then ns.UpdateDispelGlows() end
 end
@@ -170,7 +171,7 @@ function ns.MakeHoverMacros()
         local spell = tostring(h["hover" .. i] or ""):match("^%s*(.-)%s*$")
         if spell ~= "" then
             local name = "FUF Heal " .. i
-            local body = "#showtooltip " .. spell .. "\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. spell
+            local body = "#showtooltip " .. spell .. "\n/stopspelltarget\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. spell
             local idx = GetMacroIndexByName and GetMacroIndexByName(name) or 0
             local ok
             if idx and idx > 0 then ok = pcall(EditMacro, idx, name, "INV_MISC_QUESTIONMARK", body)
@@ -183,7 +184,15 @@ end
 
 local passQueued = false   -- one pass for a burst of roster / spell / zone events
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "UNIT_AURA" }) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+-- UNIT_AURA (every aura of every member) is only watched while the dispel highlight is on
+local watchingAuras = false
+function ns.SyncDispelWatch()
+    local want = (H().enabled and H().highlight) and true or false
+    if want == watchingAuras then return end
+    watchingAuras = want
+    if want then pcall(ev.RegisterEvent, ev, "UNIT_AURA") else ev:UnregisterEvent("UNIT_AURA") end
+end
 ev:SetScript("OnEvent", function(_, e, unit)
     if e == "UNIT_AURA" then
         if H().enabled and H().highlight and unit and (unit:find("^party") or unit:find("^raid") or unit == "player") then
