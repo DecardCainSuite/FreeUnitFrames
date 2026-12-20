@@ -181,6 +181,7 @@ function ns.MakeHoverMacros()
     ns.Print(made > 0 and (made .. " macro(s) \"FUF Heal n\" in your character macros: put them on your bars (/macro).") or "write a spell in Mouseover spell 1 to 3 first.")
 end
 
+local passQueued = false   -- one pass for a burst of roster / spell / zone events
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "UNIT_AURA" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, e, unit)
@@ -192,7 +193,9 @@ ev:SetScript("OnEvent", function(_, e, unit)
     end
     if e == "PLAYER_REGEN_ENABLED" and not pending then return end
     pending = false
-    C_Timer.After(0.3, function() ns.Safe("healer", ns.ApplyHealerAll) end)
+    if passQueued then return end
+    passQueued = true
+    C_Timer.After(0.3, function() passQueued = false; ns.Safe("healer", ns.ApplyHealerAll) end)
 end)
 if ns.ApplyFrame then
     hooksecurefunc(ns, "ApplyFrame", function(f) if IsGroupFrame(f) then ns.Safe("healer bindings", ns.ApplyHealerFrame, f) end end)
