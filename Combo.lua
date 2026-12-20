@@ -33,6 +33,11 @@ local function Safe(v)
     if oUF.NotSecretValue and not oUF:NotSecretValue(v) then return nil end
     return tonumber(v)
 end
+-- a secret value (hidden in combat): it cannot be read, so the count is unknown, not zero
+local function Hidden(v)
+    return v ~= nil and oUF.NotSecretValue ~= nil and not oUF:NotSecretValue(v)
+end
+-- returns current, maximum, hidden (hidden = the game hides the count right now: keep what is drawn)
 local function ReadPoints(cp)
     local id = cp.classPowerID
     if not id or cp.__isEnabled == false then return nil end
@@ -43,16 +48,25 @@ local function ReadPoints(cp)
         if UnitExists then local ok, e = pcall(UnitExists, "target"); hasTarget = ok and e and true or false end
         if GetComboPoints then
             local ok, v = pcall(GetComboPoints, "player", "target")
-            if ok then cur = Safe(v) end
+            if ok then
+                if Hidden(v) then return nil, nil, true end
+                cur = Safe(v)
+            end
         end
         if cur == nil and hasTarget then
             local ok, v = pcall(UnitPower, "player", id)
-            if ok then cur = Safe(v) end
+            if ok then
+                if Hidden(v) then return nil, nil, true end
+                cur = Safe(v)
+            end
         end
         if not hasTarget then cur = 0 end
     else
         local ok, v = pcall(UnitPower, "player", id)
-        if ok then cur = Safe(v) end
+        if ok then
+            if Hidden(v) then return nil, nil, true end
+            cur = Safe(v)
+        end
     end
     local max
     local ok, m = pcall(UnitPowerMax, "player", id)
@@ -60,7 +74,7 @@ local function ReadPoints(cp)
     if not max or max < 1 then max = (id == COMBO) and (MAX_COMBO_POINTS or 5) or 5 end
     max = math.max(1, math.min(MAX_PIPS, math.floor(max)))
     cur = math.max(0, math.min(max, math.floor(cur or 0)))
-    return cur, max
+    return cur, max, false
 end
 ns.ComboReadPoints = ReadPoints
 
@@ -466,7 +480,8 @@ end
 -- read the value and draw it; right after a target change everything snaps (no animation)
 function ns.ComboRefresh(cp, animate)
     if cp.fufSample then return end
-    local cur, max = ReadPoints(cp)
+    local cur, max, hidden = ReadPoints(cp)
+    if hidden then return end   -- the game hides the count in combat: keep what is drawn, do not empty it
     if not cur then cp.fufCanvas:Hide(); cp.fufShown = 0; return end
     if cp.fufSnapUntil and now() < cp.fufSnapUntil then animate = false end
     Render(cp, cur, max, animate)

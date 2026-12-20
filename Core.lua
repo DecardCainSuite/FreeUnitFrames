@@ -632,13 +632,15 @@ do
     end
     local function hpPercent(u, fmt)
         if UnitHealthPercent and ScaleTo100 then return format(fmt, UnitHealthPercent(u, true, ScaleTo100)) end
-        local m = UnitHealthMax(u)
-        return format(fmt, m > 0 and UnitHealth(u) / m * 100 or 0)
+        local m, hp = UnitHealthMax(u), UnitHealth(u)
+        if not (oUF:NotSecretValue(m) and oUF:NotSecretValue(hp)) then return "" end   -- secret: no arithmetic
+        return format(fmt, m > 0 and hp / m * 100 or 0)
     end
     local function ppPercent(u, fmt)
         if UnitPowerPercent and ScaleTo100 then return format(fmt, UnitPowerPercent(u, nil, true, ScaleTo100)) end
-        local m = UnitPowerMax(u)
-        return format(fmt, m > 0 and UnitPower(u) / m * 100 or 0)
+        local m, p = UnitPowerMax(u), UnitPower(u)
+        if not (oUF:NotSecretValue(m) and oUF:NotSecretValue(p)) then return "" end   -- secret: no arithmetic
+        return format(fmt, m > 0 and p / m * 100 or 0)
     end
 
     local HP = "UNIT_HEALTH UNIT_MAXHEALTH UNIT_CONNECTION PLAYER_FLAGS_CHANGED"
