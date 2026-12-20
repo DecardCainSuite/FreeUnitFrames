@@ -489,7 +489,7 @@ end
 
 local function OnEvent(holder, event)
     local cp = holder.fufCP
-    if event == "PLAYER_TARGET_CHANGED" then
+    if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
         cp.fufSnapUntil = now() + 0.4
         ns.ComboRefresh(cp, false)
         -- the server can update the points of the new target a moment later
@@ -519,6 +519,7 @@ function ns.ComboBuild(frame)
     cp.fufFade, cp.fufFadeDone = Fade, FadeDone
     holder.fufCP = cp
     holder:RegisterEvent("PLAYER_TARGET_CHANGED")
+    pcall(holder.RegisterEvent, holder, "COMBO_TARGET_CHANGED")   -- an unknown event name must not stop the bar
     holder:RegisterEvent("PLAYER_ENTERING_WORLD")
     if holder.RegisterUnitEvent then
         holder:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
