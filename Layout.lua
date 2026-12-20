@@ -1277,7 +1277,8 @@ local function Style(frame, unit)
     frame:HookScript("OnEnter", function(self)
         local unit = self.unit or self:GetAttribute("unit")
         if not unit or (GameTooltip.IsForbidden and GameTooltip:IsForbidden()) then return end
-        if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
+        -- the unit frame is a secure button: the tooltip's owner is an unprotected frame (UIParent)
+        if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, UIParent) else GameTooltip:SetOwner(UIParent, "ANCHOR_BOTTOMRIGHT") end
         pcall(GameTooltip.SetUnit, GameTooltip, unit)
         GameTooltip:Show()
         self.fufTooltip = true
