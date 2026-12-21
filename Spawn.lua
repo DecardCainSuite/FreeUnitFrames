@@ -188,8 +188,8 @@ local function ApplyHeaderAttributes(header, key)
     -- 0.12.1: a new growth direction uses other anchor points; the header only adds its own, so the children's
     -- old anchors are cleared first (out of combat), as ElvUI does
     if not InCombatLockdown() then
-        for i = 1, select("#", header:GetChildren()) do
-            local child = select(i, header:GetChildren())
+        local kids = { header:GetChildren() }   -- one call, not one per child (audit: select loop)
+        for _, child in ipairs(kids) do
             if child and child.fufKey then child:ClearAllPoints() end
         end
     end
@@ -211,8 +211,8 @@ local function ApplyHeaderAttributes(header, key)
         header:SetAttribute("sortMethod", "INDEX")
     end
     -- resize existing children (out of combat only)
-    for i = 1, select("#", header:GetChildren()) do
-        local child = select(i, header:GetChildren())
+    local kids = { header:GetChildren() }   -- one call, not one per child (audit: select loop)
+    for _, child in ipairs(kids) do
         if child and child.fufKey then child:SetSize(cfg.width, cfg.height) end
     end
 end

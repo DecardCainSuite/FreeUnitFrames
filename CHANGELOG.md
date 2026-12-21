@@ -1,5 +1,9 @@
 ## Unreleased
 
+- **Secret values**: the group-name tag returns a secret name untouched, and the mana-percent fallback does no arithmetic on secret values.
+- **Right-click cancel**: a player whose freelook drag delay is set to 0 gets 0.001 (out of combat, that value only), and aura icons do not fail when the game refuses the mouse or cancel setting.
+- **Healer**: a failed aura read keeps the dispel glow as it was, and the hover macro only edits a character macro, never a namesake in the account tab.
+- **Cleanup**: the group header loops read their children once.
 - **Alerts** (General > Alerts, off by default): the player frame flashes once when health falls under a set threshold (optional sound), and an arrow beside each party or raid member out of range points at them when the game gives positions.
 
 ## Free Unit Frames 0.14.0
