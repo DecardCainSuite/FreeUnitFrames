@@ -2,6 +2,12 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Unit Frames 0.14.0
+
+- **Secret values**: combo points stay visible in combat, no arithmetic is made on secret percents, and secret values are tested before nil checks.
+- **Healer and charges**: a burst of events is handled in one pass, charge errors are logged, and the hover macro cancels a pending target.
+- **Combat**: test mode ends when a fight starts, and the unit tooltip is owned by an unprotected frame.
+
 ## Free Unit Frames 0.13.0
 
 - **PvP flag**: the faction PvP flag shows on the player and target frames. Indicators tab, "PvP flag" (size, anchor and offsets like the other icons).
