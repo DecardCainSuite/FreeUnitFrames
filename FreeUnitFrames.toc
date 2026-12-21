@@ -29,5 +29,6 @@ Combo.lua
 Happiness.lua
 Spawn.lua
 Healer.lua
+Alerts.lua
 Config.lua
 Minimap.lua

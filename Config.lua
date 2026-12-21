@@ -714,8 +714,17 @@ local function Build()
     healRow.label = Text(healRow, 13, C.dim); healRow.label:SetPoint("LEFT", 20, 0); healRow.label:SetText("Healer (work in progress)")
     local healerPage = CreateFrame("Frame", nil, frame)
     healerPage:SetPoint("TOPLEFT", NAVW, tabY - 40); healerPage:SetPoint("BOTTOMRIGHT", 0, 60)
+    -- 0.14.1: third row of the General card: alerts (low health, arrows toward members out of range)
+    local alertRow = CreateFrame("Button", nil, side)
+    alertRow:SetHeight(24)
+    alertRow.bg = Fill(alertRow, C.control, "BACKGROUND", -4); alertRow.bg:SetAllPoints()
+    alertRow.under = Fill(alertRow, C.accent, "ARTWORK"); alertRow.under:SetWidth(2); alertRow.under:SetPoint("TOPLEFT"); alertRow.under:SetPoint("BOTTOMLEFT")
+    alertRow.label = Text(alertRow, 13, C.dim); alertRow.label:SetPoint("LEFT", 20, 0); alertRow.label:SetText("Alerts")
+    local alertPage = CreateFrame("Frame", nil, frame)
+    alertPage:SetPoint("TOPLEFT", NAVW, tabY - 40); alertPage:SetPoint("BOTTOMRIGHT", 0, 60)
     genRow:SetScript("OnClick", function() genTab = "media"; frame:Refresh() end)
     healRow:SetScript("OnClick", function() genTab = "healer"; frame:Refresh() end)
+    alertRow:SetScript("OnClick", function() genTab = "alerts"; frame:Refresh() end)
     local isGroup = function() return scope == "party" or scope == "raid" or scope == "boss" end
     local TAB_OK = {
         group = isGroup,
@@ -741,15 +750,21 @@ local function Build()
         genRow:ClearAllPoints(); genRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -32); genRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -32)
         healRow:SetShown(not unitScope)
         healRow:ClearAllPoints(); healRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -56); healRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -56)
+        alertRow:SetShown(not unitScope)
+        alertRow:ClearAllPoints(); alertRow:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -80); alertRow:SetPoint("TOPRIGHT", side, "TOPRIGHT", -1, -80)
         genRow.under:SetShown(genTab == "media"); genRow.bg:SetShown(genTab == "media")
         genRow.label:SetTextColor(unpack(genTab == "media" and C.text or C.dim))
         healRow.under:SetShown(genTab == "healer"); healRow.bg:SetShown(genTab == "healer")
         healRow.label:SetTextColor(unpack(genTab == "healer" and C.text or C.dim))
+        alertRow.under:SetShown(genTab == "alerts"); alertRow.bg:SetShown(genTab == "alerts")
+        alertRow.label:SetTextColor(unpack(genTab == "alerts" and C.text or C.dim))
         healerPage:SetShown(not unitScope and genTab == "healer")
+        alertPage:SetShown(not unitScope and genTab == "alerts")
         local unitName = unitScope and (ns.UNIT_SHORT[scope] or scope) or "General"
         navCap:SetText(unitName:upper())
-        crumb:SetText("|cffff8a3d" .. unitName .. "|r   ›   |cffedeff3" .. (unitScope and tabButtons[activeTab].title or (genTab == "healer" and "Healer (work in progress)" or "Media, frames, profiles")) .. "|r")
-        globalPage:SetShown(not unitScope and genTab ~= "healer")
+        local genName = ({ healer = "Healer (work in progress)", alerts = "Alerts", media = "Media, frames, profiles" })[genTab] or "Media, frames, profiles"
+        crumb:SetText("|cffff8a3d" .. unitName .. "|r   ›   |cffedeff3" .. (unitScope and tabButtons[activeTab].title or genName) .. "|r")
+        globalPage:SetShown(not unitScope and genTab == "media")
     end)
 
     local COLW = COLW0
@@ -788,6 +803,23 @@ local function Build()
         ap:SetPoint("TOPLEFT", LX, y(11) + 8)
         local dl = Text(hp, 11, C.muted); dl:SetPoint("LEFT", ap, "RIGHT", 12, 0)
         OnRefresh(function() local d = ns.DispelSpell and ns.DispelSpell(); dl:SetText("Your dispel: " .. (d or "none known")) end)
+    end
+
+    -- ---------------- Alerts (global, 0.14.1, off by default)
+    do
+        local ap2 = alertPage
+        local function AL(k) return "alerts." .. k end
+        if ns.AlertSettings then ns.AlertSettings() end
+        ap2:HookScript("OnShow", function() if ns.AlertSettings then ns.AlertSettings() end end)
+        Caption(ap2, "Low health", LX, 0)
+        Hint(ap2, "The player frame flashes once each time your health falls under the threshold. In combat the game may hide the health value; then nothing is shown.", LX, y(1) + 8, COLW)
+        SwitchRow(ap2, "Alert when my health is low", LX, y(2), COLW, AL("lowHealth"))
+        SliderRow(ap2, "Threshold (%)", LX, y(3), COLW, AL("lowThreshold"), { lo = 5, hi = 90, step = 5 })
+        SwitchRow(ap2, "Flash the player frame", LX, y(4), COLW, AL("lowFlash"))
+        SwitchRow(ap2, "Play a sound too", LX, y(5), COLW, AL("lowSound"))
+        Caption(ap2, "Distance arrows", RX, 0)
+        Hint(ap2, "An arrow beside each party / raid frame whose member is out of range. It points at the member when the game gives positions; otherwise it has no direction.", RX, y(1) + 8, COLW)
+        SwitchRow(ap2, "Arrows toward members out of range", RX, y(2), COLW, AL("arrows"))
     end
 
     -- ---------------- General (global)

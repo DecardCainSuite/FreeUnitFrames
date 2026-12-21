@@ -1,3 +1,7 @@
+## Unreleased
+
+- **Alerts** (General > Alerts, off by default): the player frame flashes once when health falls under a set threshold (optional sound), and an arrow beside each party or raid member out of range points at them when the game gives positions.
+
 ## Free Unit Frames 0.14.0
 
 - **Secret values**: combo points stay visible in combat, no arithmetic is made on secret percents, and secret values are tested before nil checks.
