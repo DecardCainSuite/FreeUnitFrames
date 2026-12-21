@@ -1316,8 +1316,8 @@ local function Style(frame, unit)
     local power = Bar(frame)
     power.frequentUpdates = true
     -- the game only sends power events on server ticks; reading it ~20 times a second shows regen as it happens
-    power:SetScript("OnUpdate", function(self, elapsed)
-        if not self.fufLive then return end
+    -- attached by ApplyFrame only while the bar is live (see fufLive there)
+    power.fufTick = function(self, elapsed)
         self.fufT = (self.fufT or 0) + elapsed
         if self.fufT < 0.05 then return end
         self.fufT = 0
@@ -1328,7 +1328,7 @@ local function Style(frame, unit)
                 if fs:IsShown() and fs.UpdateTag then fs:UpdateTag() end
             end
         end
-    end)
+    end
     frame.Power = power
 
     local ph = CreateFrame("Frame", nil, frame)
@@ -1661,6 +1661,7 @@ function ns.ApplyFrame(frame)
 
     local power = frame.Power
     power.fufLive = (SINGLE[key] and pc.enable and not frame.fufIsPreview) and true or nil
+    power:SetScript("OnUpdate", power.fufLive and power.fufTick or nil)   -- no per-frame work for a bar that is not live
     power:ClearAllPoints()
     if pc.enable and det ~= "NONE" then
         -- detached: own box, own size, own border

@@ -76,7 +76,7 @@ local function IsGroupFrame(f)
     return p and (p.fufKey == "party" or p.fufKey == "raid")
 end
 
-function ns.ApplyHealerFrame(f)
+function ns.ApplyHealerFrame(f, spell, resolved)   -- spell: the dispel spell, resolved once per pass by ApplyHealerAll
     if not IsGroupFrame(f) or not f.SetAttribute then return end
     if InCombatLockdown() then pending = true; return end
     local h = H()
@@ -87,7 +87,8 @@ function ns.ApplyHealerFrame(f)
         f:SetAttribute("type1", "target"); f:SetAttribute("type2", "togglemenu")
         return
     end
-    local dispel = ns.DispelSpell()
+    local dispel = spell
+    if not resolved then dispel = ns.DispelSpell() end
     for _, b in ipairs(BINDS) do
         for k, v in pairs(ns.BindingAttributes(b[2], b[3], h[b[1]], dispel)) do
             f:SetAttribute(k, v); f.fufHealAttrs[k] = true
@@ -118,7 +119,8 @@ ns.GroupFrames = GroupFrames
 
 function ns.ApplyHealerAll()
     if ns.SyncDispelWatch then ns.SyncDispelWatch() end
-    for _, f in ipairs(GroupFrames()) do ns.Safe("healer bindings", ns.ApplyHealerFrame, f) end
+    local spell = ns.DispelSpell()   -- one lookup for the whole pass
+    for _, f in ipairs(GroupFrames()) do ns.Safe("healer bindings", ns.ApplyHealerFrame, f, spell, true) end
     if ns.UpdateDispelGlows then ns.UpdateDispelGlows() end
 end
 
