@@ -142,12 +142,17 @@ local function Glow(f)
     return g
 end
 local COLOR = { Magic = { 0.2, 0.6, 1 }, Curse = { 0.6, 0, 1 }, Disease = { 0.6, 0.4, 0 }, Poison = { 0, 0.6, 0 } }
+-- returns a colour (dispellable), nil (readable: nothing dispellable) or "unknown" (the read failed):
+-- an unknown read keeps the glow as it was, it does not clear it (audit: unknown aura reads)
+local UNKNOWN = "unknown"
 local function Dispellable(unit)
     if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) or not unit then return nil end
     local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, 1, "HARMFUL|RAID_PLAYER_DISPELLABLE")
-    if not ok or a == nil then return nil end
+    if not ok then return UNKNOWN end
+    if a == nil then return nil end
     local okt, t = pcall(function() return a.dispelName end)   -- 0.12.1: payload may be secret
-    if not okt or (issecretvalue and issecretvalue(t)) then t = nil end
+    if not okt then return UNKNOWN end
+    if issecretvalue and issecretvalue(t) then t = nil end   -- secret type: default colour, still dispellable
     return COLOR[t] or { 0.75, 0.35, 1 }
 end
 function ns.UpdateDispelGlows(onlyUnit)
@@ -156,7 +161,9 @@ function ns.UpdateDispelGlows(onlyUnit)
         local unit = f.unit or (f.GetAttribute and f:GetAttribute("unit"))
         if not onlyUnit or unit == onlyUnit then
             local col = h.enabled and h.highlight and f:IsVisible() and Dispellable(unit)
-            if col then
+            if col == UNKNOWN then   -- could not read: keep the last state
+                -- nothing to do
+            elseif col then
                 local g = Glow(f)
                 for _, e in ipairs(g.edges) do e:SetColorTexture(col[1], col[2], col[3], 1) end
                 g:Show()
@@ -174,9 +181,11 @@ function ns.MakeHoverMacros()
         if spell ~= "" then
             local name = "FUF Heal " .. i
             local body = "#showtooltip " .. spell .. "\n/stopspelltarget\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. spell
+            -- only a character macro (index above the account limit) is edited: a namesake in the account tab is left alone
             local idx = GetMacroIndexByName and GetMacroIndexByName(name) or 0
+            local accountMax = MAX_ACCOUNT_MACROS or 120
             local ok
-            if idx and idx > 0 then ok = pcall(EditMacro, idx, name, "INV_MISC_QUESTIONMARK", body)
+            if idx and idx > accountMax then ok = pcall(EditMacro, idx, name, "INV_MISC_QUESTIONMARK", body)
             else ok = pcall(CreateMacro, name, "INV_MISC_QUESTIONMARK", body, true) end
             if ok then made = made + 1 end
         end

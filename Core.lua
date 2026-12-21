@@ -674,6 +674,7 @@ do
         local t = u .. "target"
         if not UnitExists(t) then return end
         local name = UnitName(t)
+        if not oUF:NotSecretValue(name) then return name end   -- secret name: never formatted in Lua (audit)
         local _, class = UnitClass(t)
         local c = oUF:NotSecretValue(class) and class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if c and c.colorStr then return format("|c%s%s|r", c.colorStr, name) end
@@ -851,9 +852,10 @@ do
         if UnitPowerPercent and ScaleTo100 then
             return Wrap(format("%d", UnitPowerPercent(u, mana, true, ScaleTo100)), hex)
         end
-        local mx = UnitPowerMax(u, mana)
+        local mx, cur = UnitPowerMax(u, mana), UnitPower(u, mana)
+        if not (oUF:NotSecretValue(mx) and oUF:NotSecretValue(cur)) then return end   -- secret: no arithmetic (audit)
         if not mx or mx == 0 then return end
-        return Wrap(format("%d", UnitPower(u, mana) / mx * 100), hex)
+        return Wrap(format("%d", cur / mx * 100), hex)
     end
     Events["fuf:healermana"] = PP .. " GROUP_ROSTER_UPDATE PLAYER_ROLES_ASSIGNED"
 

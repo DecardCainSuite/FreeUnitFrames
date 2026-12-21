@@ -300,11 +300,12 @@ local function StyleButton(container, button)
     end
     if not c then return end
     button:SetSize(c.size, c.size)
-    if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(true) end
+    if button.SetMouseMotionEnabled then pcall(button.SetMouseMotionEnabled, button, true) end   -- refused under restriction: not fatal (audit)
     -- right-click to cancel only on your own player frame (never on the target, even when it is you)
     if button.SetCancelAuraButtons then
         if container.fufKeyUnit == "player" and container.fufHelpful then
-            button:SetCancelAuraButtons("RightButtonUp")
+            pcall(button.SetCancelAuraButtons, button, "RightButtonUp")   -- refused under restriction: not fatal (audit)
+            ns.EnsureCancelCVar()
         else
             pcall(button.SetCancelAuraButtons, button, nil)
         end
@@ -444,6 +445,17 @@ local ENCHANT_SAMPLES = {
 local OPPOSITE = { TOPLEFT = "BOTTOMRIGHT", TOP = "BOTTOM", TOPRIGHT = "BOTTOMLEFT", LEFT = "RIGHT", CENTER = "CENTER",
                    RIGHT = "LEFT", BOTTOMLEFT = "TOPRIGHT", BOTTOM = "TOP", BOTTOMRIGHT = "TOPLEFT" }
 local GROW = { RIGHT = { "LEFT", 1, 0 }, LEFT = { "RIGHT", -1, 0 }, UP = { "BOTTOM", 0, 1 }, DOWN = { "TOP", 0, -1 } }
+
+-- right-click cancel of auras needs right-drag freelook: a player who set CursorFreelookStartDelta to 0 gets 0.001.
+-- Only that exact value is changed, out of combat (audit: right-click cancel CVar).
+function ns.EnsureCancelCVar()
+    if InCombatLockdown() then return end
+    local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+    local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+    if not (get and set) then return end
+    local ok, v = pcall(get, "CursorFreelookStartDelta")
+    if ok and v == "0" then pcall(set, "CursorFreelookStartDelta", "0.001") end
+end
 
 local function EnchantUpdate(ef)
     if not ef:IsShown() then return end
