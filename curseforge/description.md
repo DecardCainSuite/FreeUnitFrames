@@ -45,6 +45,10 @@ Not sure where to start? Open the options, click **Apply ElvUI dark** on the Gen
 | **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. |
 | **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. **Invites, joins and leaves show at once, even in combat.** |
 
+## Alerts
+
+Off by default: General › Alerts. The player frame flashes when your health falls under the threshold you set, with an optional sound. An arrow beside each party or raid member out of range points at them when the game gives positions.
+
 ## Healer tools (work in progress)
 
 Off by default: General › Healer. On party and raid frames, a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click, a coloured frame around a member who has something you can dispel, and up to three mouseover macros for your bars. Not yet tried in a real group: feedback welcome.
