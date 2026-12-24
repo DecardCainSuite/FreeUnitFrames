@@ -5,7 +5,7 @@
 
 local ADDON, ns = ...
 
-local FONT, SIZE = "EXPRESSWAY", 14          -- Expressway is read from the ElvUI folder (Arial Narrow if it is missing)
+local FONT, SIZE = "ARIALN", 14              -- a font of the game: presets never need another addon's files
 
 -- text: format, point, attach (FRAME / HEALTH / POWER), x, y
 local function T(format, point, attach, x, y, size)
