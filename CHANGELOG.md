@@ -1,5 +1,6 @@
 ## Unreleased
 
+- **Fonts**: the default settings and the layout presets use Arial Narrow, a font of the game, instead of a font read from ElvUI. Saved settings keep their font.
 - **Secret values**: the group-name tag returns a secret name untouched, and the mana-percent fallback does no arithmetic on secret values.
 - **Right-click cancel**: a player whose freelook drag delay is set to 0 gets 0.001 (out of combat, that value only), and aura icons do not fail when the game refuses the mouse or cancel setting.
 - **Healer**: a failed aura read keeps the dispel glow as it was, and the hover macro only edits a character macro, never a namesake in the account tab.

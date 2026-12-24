@@ -948,7 +948,7 @@ end
 -- Change looks only: positions, castbars and portraits are left as they are.
 local function T(enable, format, point, x, y, size)
     return { enable = enable, format = format, point = point, x = x, y = y, attach = "HEALTH",
-             size = size or 11, font = "EXPRESSWAY", outline = "INHERIT", useColor = false, width = 0 }
+             size = size or 11, font = "ARIALN", outline = "INHERIT", useColor = false, width = 0 }
 end
 local function setLook(u, look)
     local c = prof.units[u]
