@@ -2,6 +2,7 @@
 
 - **Raid and party frames**: loading the interface while already in a group (a /reload in a battleground or a raid) no longer draws the members as a staircase.
 - **Battlegrounds**: frames are fully set up when the interface loads in a battleground. The "SetSize ... forbidden object" errors are gone; a change to the aura icons made there is applied when the game allows it.
+- **Narrower options**: rows, tabs and the side list are tighter, so the options fit in a much smaller Free Hub window.
 
 ## Free Unit Frames 0.15.0
 
