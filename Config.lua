@@ -45,8 +45,9 @@ local flow, onResize = {}, {}
 local function Flow(obj, x, y, width, alignRight)
     flow[#flow + 1] = { o = obj, x = x, y = y, w = width, right = alignRight }
 end
+local MINW = W - 2 * 82       -- 0.16: columns of 330 px; Free Hub scrolls sideways below that
 local function Reflow(width)
-    width = math.max(W, width or W)
+    width = math.max(MINW, width or W)
     local colW = (width - NAVW - 2 * PAD - GAP) / 2
     local dC = colW - COLW0
     local rx = PAD + colW + GAP
@@ -506,8 +507,11 @@ local function Dropdown(parent, x, y, width, labelText, getItems, get, set, show
         for i, it in ipairs(items) do if it.key == get() then offset = math.max(0, i - 5) end end
         -- the window's strata is copied to its children (Free Hub), so put the list back on top each time
         list:SetWidth(b:GetWidth() or bw)
+        -- Free Hub clips the options it scrolls sideways: the open list belongs to the hub's window, not to them
+        local host = frame.fhMover or frame
+        if list:GetParent() ~= host then list:SetParent(host) end
         list:SetFrameStrata("FULLSCREEN_DIALOG")
-        list:SetFrameLevel((frame:GetFrameLevel() or 1) + 100)
+        list:SetFrameLevel((host:GetFrameLevel() or 1) + 100)
         render(); list:Show(); openList = list
     end)
     OnRefresh(function()
@@ -626,7 +630,12 @@ local function Build()
     local cards = {}
     onResize[#onResize + 1] = function(width)
         local cw = (width - 2 * PAD - (NB - 1) * 6) / NB
+        local small = cw < 78        -- too narrow for a name and a state: the name alone (it is grey when off)
         for i, card in ipairs(cards) do
+            card.dot:SetShown(not small); card.state:SetShown(not small)
+            card.name:ClearAllPoints()
+            if small then card.name:SetPoint("LEFT", 5, 0); card.name:SetPoint("RIGHT", -3, 0)
+            else card.name:SetPoint("LEFT", card.dot, "RIGHT", 6, 0); card.name:SetPoint("RIGHT", card, "TOPRIGHT", -4, -16) end
             card:SetWidth(cw)
             card:SetPoint("TOPLEFT", PAD + (i - 1) * (cw + 6), -62)
         end
@@ -640,7 +649,7 @@ local function Build()
         Border(card, 0.06)
         card.mark = Fill(card, C.accent, "ARTWORK"); card.mark:SetHeight(2); card.mark:SetPoint("BOTTOMLEFT"); card.mark:SetPoint("BOTTOMRIGHT")
         card.dot = card:CreateTexture(nil, "ARTWORK"); card.dot:SetTexture(CIRCLE); card.dot:SetSize(8, 8); card.dot:SetPoint("TOPLEFT", 10, -12)
-        card.name = Text(card, 13, C.text); card.name:SetPoint("LEFT", card.dot, "RIGHT", 6, 0); card.name:SetPoint("RIGHT", -4, 0); card.name:SetWordWrap(false)
+        card.name = Text(card, 13, C.text); card.name:SetPoint("LEFT", card.dot, "RIGHT", 6, 0); card.name:SetPoint("RIGHT", card, "TOPRIGHT", -4, -16); card.name:SetWordWrap(false)
         card.name:SetText(key == "global" and "General" or ns.UNIT_SHORT[key])
         card.state = Text(card, 11, C.muted); card.state:SetPoint("TOPLEFT", 24, -27)
         card:SetScript("OnEnter", function(self) if scope ~= key then self.bg:SetVertexColor(unpack(C.control)) end end)
@@ -1599,6 +1608,7 @@ local function Build()
     local function PreviewWanted() local db = ns.GetDB(); return not (db and db.previewHidden) end
     local function Dock()
         local ref = frame.fhMover or frame
+        if pv:GetParent() ~= ref then pv:SetParent(ref); pv:SetFrameLevel(ref:GetFrameLevel() + 1) end   -- beside the hub, never clipped by it
         pv:ClearAllPoints()
         local r = ref:GetRight()
         local uiR = UIParent:GetRight()
@@ -1631,7 +1641,7 @@ local function Build()
     end
     frame:SetScript("OnShow", function(self) self:Refresh() end)
     frame:SetScript("OnSizeChanged", function(_, w) Reflow(w) end)
-    frame:SetScript("OnHide", function() if openList then openList:Hide(); openList = nil end end)
+    frame:SetScript("OnHide", function() pv:Hide(); if openList then openList:Hide(); openList = nil end end)
     frame:Hide()
 end
 
@@ -1651,6 +1661,7 @@ local function Embed(parent)
     frame.fhClose:Hide()
     frame.fhMover = FreeHub:GetFrame()
     frame.fhNaturalW, frame.fhNaturalH = W, H
+    frame.fhNeedW = function() return MINW end
     frame:Show()
     return frame
 end
