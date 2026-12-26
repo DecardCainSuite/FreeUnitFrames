@@ -181,12 +181,18 @@ local function HeaderVisibility(key)
     end
 end
 
+-- 0.15.1: the header is HIDDEN while its attributes are written, and the caller shows it again. A visible header places
+-- its members again after every single SetAttribute, with whatever is set so far: loading the interface while already
+-- in a raid (a /reload in a battleground) placed them with the default "TOP", then on one line, and the game never
+-- removes the anchors it no longer uses. Each member kept two anchors and the raid was drawn as a staircase. The
+-- game's code also failed on the attributes still missing (groupingOrder, columnAnchorPoint).
 local function ApplyHeaderAttributes(header, key)
     local cfg = ns.Unit(key)
     local g = cfg.group
     local gr = GROWTH[g.growth] or GROWTH.DOWN
     -- 0.12.1: a new growth direction uses other anchor points; the header only adds its own, so the children's
     -- old anchors are cleared first (out of combat), as ElvUI does
+    header:Hide()
     if not InCombatLockdown() then
         local kids = { header:GetChildren() }   -- one call, not one per child (audit: select loop)
         for _, child in ipairs(kids) do
@@ -285,7 +291,9 @@ local function SpawnHeader(key)
     }
     local header = oUF:SpawnHeader("FreeUnitFrames_" .. key, nil, attrs)
     header.fufKey = key
+    header:Hide()   -- before it joins its visible container: no member is placed until the layout is set
     header:SetParent(Container(key))
+    ApplyHeaderAttributes(header, key)
     header:Show()
     return header
 end

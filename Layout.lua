@@ -418,6 +418,45 @@ local function AuraPreview(frame, key, ct, c, show)
     pv:Show()
 end
 
+-- 0.15.1: the game denies addons any access to its aura buttons while auras are secret (combat, battlegrounds...),
+-- except inside initializeFrame, where every new button is styled. Calling SetSize on one after that is an error, which
+-- stopped the whole frame half set up (no cast bar, no icons). Existing buttons are therefore restyled only when the
+-- game allows it; otherwise the container is noted and done when the restriction ends.
+local owed, owedWait = {}, nil
+local function RestyleButtons(ct)
+    owed[ct] = nil
+    for button in pairs(ct.fufButtons) do
+        if not ct.fufFresh[button] then
+            local ok, err = pcall(StyleButton, ct, button)
+            if not ok then
+                if not tostring(err):find("forbidden object", 1, true) then
+                    ns.Safe("aura button", error, err, 0)
+                    return
+                end
+                owed[ct] = true
+                if not owedWait then
+                    owedWait = CreateFrame("Frame")
+                    owedWait:SetScript("OnEvent", function(self)
+                        if self.fufBusy or not next(owed) then return end
+                        self.fufBusy = true
+                        -- a moment later: the restriction event can come just before the change
+                        C_Timer.After(0.2, function()
+                            self.fufBusy = nil
+                            local list = {}
+                            for c in pairs(owed) do list[#list + 1] = c end
+                            for _, c in ipairs(list) do RestyleButtons(c) end
+                        end)
+                    end)
+                    for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ADDON_RESTRICTION_STATE_CHANGED" }) do
+                        owedWait:RegisterEvent(e)
+                    end
+                end
+                return
+            end
+        end
+    end
+end
+
 -- the groups (filters) of one container, from our settings
 local function ContainerGroups(key, c)
     local base = (key == "Buffs") and "HELPFUL" or "HARMFUL"
@@ -637,6 +676,7 @@ local function ApplyAurasContainer(frame, key, c, buffsEl)
     end
     ct.fufCfg = c
     ct.fufKeyUnit = frame.fufKey
+    ct.fufFresh = {}   -- buttons made from here on are styled with the current settings when they are made
     local size, sp = c.size, c.spacing
     local num = c.perRow * c.rows
     ct:SetSize(c.perRow * (size + sp) - sp, c.rows * (size + sp) - sp)
@@ -679,7 +719,7 @@ local function ApplyAurasContainer(frame, key, c, buffsEl)
         else
             ct:AddAuraGroup(gk, filter, {
                 initializeFrame = function(button)
-                    ct.fufButtons[button] = true
+                    ct.fufButtons[button], ct.fufFresh[button] = true, true
                     StyleButton(ct, button)
                 end,
                 candidateFilters = candidates,
@@ -691,7 +731,7 @@ local function ApplyAurasContainer(frame, key, c, buffsEl)
         end
         ct.fufActive[gk] = filter
     end
-    for button in pairs(ct.fufButtons) do StyleButton(ct, button) end
+    RestyleButtons(ct)
     if ct.UpdateAllAuras then ct:UpdateAllAuras() end
     AuraPreview(frame, key, ct, c, Samples(frame))
 end
