@@ -193,14 +193,22 @@ if LFL and LFL.RegisterApplier then
     LFL:RegisterApplier(ADDON, function(layout, o)
         if InCombatLockdown() then error("in combat") end
         local W, H = o.W, o.H
-        ns.SetProfile("Free UI", ns.CurrentProfile())
+        -- 0.16.0: Free UI gives a class its own profile when its aura pack changes the places (o.profile)
+        ns.SetProfile(o.profile or "Free UI", ns.CurrentProfile())
+        -- the aura pack was installed after the layout: only the combo points change
+        if o.only == "pack" then
+            local cp = ns.Unit("player").classPower
+            if o.comboInPack and cp then cp.enable = false; ns.UpdateAll() end
+            return
+        end
         ns.ApplyLayoutPreset("freeui")
         for unit, key in pairs({ player = "UF:player", target = "UF:target", targettarget = "UF:targettarget", focus = "UF:focus",
                                  pet = "UF:pet", party = "UF:party", boss = "UF:boss" }) do
             local e, c = layout[key], ns.Unit(unit)
             if e and c then c.pos = { e.point, e.x, e.y } end
         end
-        -- raid: cell width from the zone, the frame's top at the zone's top (the header holds every group, top down)
+        -- raid: cell width from the zone, the frame's top at the zone's top (the header holds every group, top down);
+        -- 0.16.0: above the chat (narrow screens) its bottom at the zone's bottom, so 40 players do not cover the chat
         local e, c = layout["UF:raid"], ns.Unit("raid")
         if e and c and W and H then
             local g = c.group or {}
@@ -209,7 +217,8 @@ if LFL and LFL.RegisterApplier then
             c.width = math.floor((e.w - (per - 1) * sp) / per)
             local top = e.rect[2] + e.h / 2 + H / 2
             local holderH = groups * c.height + (groups - 1) * gsp
-            c.pos = { "BOTTOMLEFT", math.floor(e.rect[1] - e.w / 2 + W / 2 + 0.5), math.floor(top - holderH + 0.5) }
+            local y = o.row == "narrow" and (e.rect[2] - e.h / 2 + H / 2) or (top - holderH)
+            c.pos = { "BOTTOMLEFT", math.floor(e.rect[1] - e.w / 2 + W / 2 + 0.5), math.floor(y + 0.5) }
         end
         -- cast bars on the screen: the bar right of its icon, the whole at the zone's place
         for unit, key in pairs({ player = "UF:castbar", target = "UF:targetcast" }) do
@@ -226,7 +235,7 @@ if LFL and LFL.RegisterApplier then
         if z and pl then
             pl.classPower = pl.classPower or {}
             local cp = pl.classPower
-            cp.enable, cp.onScreen = true, true
+            cp.enable, cp.onScreen = not o.comboInPack, true   -- off when the aura pack shows them already
             cp.screen = { "BOTTOM", 0, z.y }
             cp.width, cp.height = z.w, z.h
         end

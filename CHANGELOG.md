@@ -1,3 +1,8 @@
+## Free Unit Frames 0.16.0
+
+- **Free UI layout**: the combo bar stays off when your Free Auras pack already shows the combo points.
+- **Free UI layout, 1080p and 1200p screens**: the raid frames start above the chat, so a raid of 40 no longer covers it.
+
 ## Free Unit Frames 0.15.1
 
 - **Raid and party frames**: loading the interface while already in a group (a /reload in a battleground or a raid) no longer draws the members as a staircase.
