@@ -8,6 +8,7 @@
 - **Blocks** (the display used until now) are unchanged for your existing profiles. Fixed there: "Has an end" had no effect, and an aura could show twice when several types were ticked.
 - **Drop-down lists in Free Hub**: clicking a line of an open list works again.
 - **Icons with a duration and stacks** (poisons, auras): the two numbers no longer cover each other, on any icon size.
+- **Preview beside Free Hub**: stays on the screen when there is no room next to the window.
 - **Raids and battlegrounds**: the game's own raid frames are hidden while the raid frames of Free Unit Frames are on. The game's raid manager (markers, ready check) stays; turn the raid frames off and the game's come back.
 
 ## Free Unit Frames 0.16.0

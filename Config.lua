@@ -1696,6 +1696,7 @@ local function Build()
     -- live preview, docked beside the options (a plain copy of the frame, showing you)
     local pv = CreateFrame("Frame", nil, frame)
     pv:SetSize(300, 366)
+    pv:SetClampedToScreen(true)      -- no room on either side of the window: over its edge rather than off the screen
     pv:EnableMouse(true)
     local pvbg = Fill(pv, C.bg, "BACKGROUND", -6); pvbg:SetAllPoints()
     Border(pv, 0.09)
