@@ -439,6 +439,18 @@ end
 -- showTextures == true: each row shows its texture; "font": each row (and the selected value) is written in its own
 -- typeface (item.path); an item can also carry its own `font` path.
 local openList
+-- an open list goes under its button, or above it when Free Hub clips the options and there is more room there
+local function PlaceList(list, b)
+    local clip = list:GetParent()
+    while clip and not (clip.DoesClipChildren and clip:DoesClipChildren()) do clip = clip.GetParent and clip:GetParent() or nil end
+    local up = false
+    if clip then
+        local top, bottom, ct, cb = b:GetTop(), b:GetBottom(), clip:GetTop(), clip:GetBottom()
+        if top and bottom and ct and cb then up = bottom - cb < list:GetHeight() + 2 and ct - top > bottom - cb end
+    end
+    list:ClearAllPoints()
+    if up then list:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 0, 2) else list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2) end
+end
 local function Dropdown(parent, x, y, width, labelText, getItems, get, set, showTextures, shownFn, labelW)
     local row = Row(parent, x, y, width, 26, shownFn)
     labelW = labelText and (labelW or LABELW) or 0
@@ -507,12 +519,15 @@ local function Dropdown(parent, x, y, width, labelText, getItems, get, set, show
         for i, it in ipairs(items) do if it.key == get() then offset = math.max(0, i - 5) end end
         -- the window's strata is copied to its children (Free Hub), so put the list back on top each time
         list:SetWidth(b:GetWidth() or bw)
-        -- Free Hub clips the options it scrolls sideways: the open list belongs to the hub's window, not to them
-        local host = frame.fhMover or frame
+        -- the list belongs to the window its button is in (these options, or the hub for the docked preview): the game
+        -- never gives the mouse to a frame outside a top-level window over that window, whatever its strata or level
+        local host = b:GetParent()
+        while host and host ~= frame and host ~= frame.fhMover do host = host:GetParent() end
+        host = host or frame
         if list:GetParent() ~= host then list:SetParent(host) end
         list:SetFrameStrata("FULLSCREEN_DIALOG")
         list:SetFrameLevel((host:GetFrameLevel() or 1) + 100)
-        render(); list:Show(); openList = list
+        render(); PlaceList(list, b); list:Show(); openList = list
     end)
     OnRefresh(function()
         local cur = get()

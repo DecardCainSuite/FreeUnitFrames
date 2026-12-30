@@ -6,6 +6,7 @@
 - **Class buffs**: a row under the player frame shows the class buffs your group can give, grey with a red edge while one is missing. On party and raid frames, an icon marks who lacks a buff you can cast (out of combat).
 - **Free UI layout**: keeps the font you already use.
 - **Blocks** (the display used until now) are unchanged for your existing profiles. Fixed there: "Has an end" had no effect, and an aura could show twice when several types were ticked.
+- **Drop-down lists in Free Hub**: clicking a line of an open list works again.
 
 ## Free Unit Frames 0.16.0
 
