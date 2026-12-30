@@ -510,6 +510,7 @@ local function Dropdown(parent, x, y, width, labelText, getItems, get, set, show
             end
         end
     end
+    do local L = LibStub and LibStub("LibFreeUI-1.0", true); if L and L.ListMouse then L.ListMouse(list, rows) end end
     list:SetScript("OnMouseWheel", function(_, d) offset = offset - d * 3; render() end)
     b:SetScript("OnClick", function()
         if list:IsShown() then list:Hide(); openList = nil; return end
@@ -527,6 +528,8 @@ local function Dropdown(parent, x, y, width, labelText, getItems, get, set, show
         if list:GetParent() ~= host then list:SetParent(host) end
         list:SetFrameStrata("FULLSCREEN_DIALOG")
         list:SetFrameLevel((host:GetFrameLevel() or 1) + 100)
+        -- the rows above their list, set at each opening: level with it, the list takes the mouse in their place
+        for _, r in ipairs(rows) do r:SetFrameStrata("FULLSCREEN_DIALOG"); r:SetFrameLevel(list:GetFrameLevel() + 2) end
         render(); PlaceList(list, b); list:Show(); openList = list
     end)
     OnRefresh(function()
