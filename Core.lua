@@ -331,6 +331,12 @@ local function PrepareProfile(pr)
         MigrateAuraFilter(pr.units[u].buffs)
         MigrateAuraFilter(pr.units[u].debuffs)
     end
+    -- 0.17.0: the focus castbar the layout presets put over the frame goes under it (Presets.lua). Only when its place
+    -- and size are still exactly the preset's: a castbar the player moved or resized stays.
+    local fc = pr.units.focus.castbar
+    if fc.width == 239 and fc.height == 38 and fc.x == -40 and fc.y == 40 and not fc.onScreen then
+        fc.width, fc.height, fc.x, fc.y = 160, 24, 40, -3
+    end
     pr.global = fill(pr.global or {}, GLOBAL_DEFAULTS)
     pr.global.minimap = nil -- the minimap button is account-wide (db.minimap)
     return pr

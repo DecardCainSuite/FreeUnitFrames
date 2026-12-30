@@ -165,6 +165,28 @@ do
     eq("raid off again: given back", f:GetParent() == UIParent and f:GetAlpha(), 1)
     raid.enable = was; NS.UpdateUnit("raid")
 end
+-- the focus castbar: under the frame, clear of the ToT debuffs; the preset's old place follows, a moved bar stays (0.17.0)
+do
+    local was = NS.CurrentProfile()
+    local function Load(name, w, x)
+        FreeUnitFramesDB.profiles[name] = { units = { focus = { width = 200, castbar = { enable = true, icon = true, width = w, height = 38, x = x, y = 40 } } } }
+        NS.SetProfile(name)
+        local c = NS.Unit("focus").castbar
+        return c.width .. " " .. c.height .. " " .. c.x .. " " .. c.y
+    end
+    eq("focus castbar: old place follows", Load("fc1", 239, -40), "160 24 40 -3")
+    eq("focus castbar: moved bar stays", Load("fc2", 239, -39), "239 38 -39 40")
+    NS.SetProfile("fc1")
+    local f = NS.Object("focus")
+    local p, rel, rp, x, y = f.Castbar:GetPoint(1)
+    eq("focus castbar: under the frame", p == "TOPLEFT" and rel == f and rp == "BOTTOMLEFT" and y < 0, true)
+    eq("focus castbar: ends at the frame's edge", x + f.Castbar:GetWidth(), 200)
+    -- Free UI places: ToT centre 365, focus centre 611
+    local z, n = NS.DefaultZones("targettarget")[1], 0
+    for _, q in pairs(z.quota) do n = n + q end
+    eq("focus castbar: clear of the ToT debuffs", 365 + 70 + z.x + n * (z.size + z.spacing) - z.spacing <= 611 - 100 + 40, true)
+    NS.SetProfile(was); FreeUnitFramesDB.profiles.fc1, FreeUnitFramesDB.profiles.fc2 = nil, nil
+end
 for _, e in ipairs(ERR) do bad = bad + 1; io.write("ERROR ", e, "\n") end
 for _, e in ipairs(FreeUnitFramesDB.errors or {}) do bad = bad + 1; io.write("ERROR ", e.where, ": ", e.error, "\n") end
 io.write(n - bad, " of ", n, " checks passed\n")

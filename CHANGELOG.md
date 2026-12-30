@@ -9,6 +9,7 @@
 - **Drop-down lists in Free Hub**: clicking a line of an open list works again.
 - **Icons with a duration and stacks** (poisons, auras): the two numbers no longer cover each other, on any icon size.
 - **Preview beside Free Hub**: stays on the screen when there is no room next to the window.
+- **Focus cast bar** (Free UI layout): sits under the focus frame instead of over it, where the spell name covered the unit's name. Existing profiles follow unless you moved or resized that bar.
 - **Raids and battlegrounds**: the game's own raid frames are hidden while the raid frames of Free Unit Frames are on. The game's raid manager (markers, ready check) stays; turn the raid frames off and the game's come back.
 
 ## Free Unit Frames 0.16.0

@@ -110,9 +110,10 @@ local function FreeUILook()
         width = 200, height = 40, pos = { "BOTTOM", 611, 460 },
         power = power(nil),
         texts = { name = T("[name]", "CENTER", "FRAME", 0, 0), health = OFF, power = OFF, level = OFF },
-        -- castbar over the health bar, icon (40) on its left
-        castbar = C({ width = 239, height = 38, icon = true, showName = true, showTime = true, spark = true,
-                      onScreen = false, x = -40, y = 40 }),
+        -- 0.17.0: castbar under the frame like the target's (it was over the health bar, its spell name on top of the
+        -- unit's name), against the right edge: the left side is where the debuffs of the target's target end
+        castbar = C({ width = 160, height = 24, icon = true, showName = true, showTime = true, spark = true,
+                      onScreen = false, x = 40, y = -3 }),
         debuffs = A(32.5, 6, 2, 1, "TOP", "LEFT", "UP", 0, 0),
         buffs   = A(32.5, 6, 3, 1, "TOP", "LEFT", "UP", 0, 66),
         raidIcon = I(40, "RIGHT", 22, 1),
