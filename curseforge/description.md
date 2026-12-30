@@ -30,6 +30,8 @@ Free Unit Frames replaces the default unit frames with clean, flat frames built 
 
 Not sure where to start? Open the options, click **Apply ElvUI dark** on the General page, and your player, target and target of target frames get the familiar dark ElvUI look: thin bars, class-coloured names, yellow levels, abbreviated health and mana. Then change anything you like.
 
+There is a second preset, **Apply Free UI**: the look and the place of every frame, party and raid included, for the layout shared by the whole Free suite.
+
 ## What you can customise
 
 | Area | What you get |
@@ -39,11 +41,13 @@ Not sure where to start? Open the options, click **Apply ElvUI dark** on the Gen
 | **Texts** | As many texts as you want per frame. Ready-made formats (name, level, health, percent, mana, target name…) or your own tags. Own font, size, colour, outline, anchor, offsets and max width for each. |
 | **Portraits** | 3D model, 2D portrait or class icon. Inside the frame, behind the bars or detached at any size. 3D camera: zoom, distance, position, rotation, pause, background on or off. |
 | **Auras** | Buffs and debuffs with presets: everything (Blizzard-like), mine only, others only, what I can dispel, raid-relevant, crowd control, defensive cooldowns, short effects… Then size, per row, growth, spacing, duration numbers, stacks and border colour by type. |
+| **Aura zones** | A frame can show its auras in several groups, each with its place, size, direction and limits by kind: defensives, mine, crowd control, dispellable… The important kinds come first and an aura never shows twice. |
+| **Buffs that matter** | Buffs you can purge from an enemy come first, with a violet edge. A row of your group's class buffs turns grey with a red edge when one is missing. Your weapon poisons and oils show with their time and charges. |
 | **Castbar** | Size, offsets, icon, spell name, cast time, colours (including uninterruptible) and border. A failed or interrupted cast stays a moment in red, and the game's own cast bar is hidden while yours is on. |
-| **Indicators** | Raid marker, leader, ready check, combat and resting icons, **group role** (tank, healer, damage), threat outline. |
+| **Indicators** | Raid marker, leader, ready check, combat and resting icons, **group role** (tank, healer, damage), PvP flag, elite and rare marker, threat outline. |
 | **Combo points** | Seven styles: bars, squares, circles, diamonds, stars, vertical, and animated tally marks drawn stroke by stroke (hand-drawn, pencil, chalk or plain lines). Colours, empty points, outline, animation, and placement on the player, the target or anywhere on screen. They refresh instantly when you change target. |
-| **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. |
-| **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. **Invites, joins and leaves show at once, even in combat.** |
+| **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. A thin bar can show the pet's experience. |
+| **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. **Invites, joins and leaves show at once, even in combat.** The game's own raid frames are hidden while yours are on. |
 
 ## Alerts
 
@@ -67,6 +71,7 @@ Around fifteen fonts come with the addon or the game, and every font list shows 
 - `/fuf unlock` — move the frames
 - `/fuf test` — show test frames (party, raid, boss)
 - `/fuf preset elvui` — apply the ElvUI-style preset
+- `/fuf preset freeui` — apply the Free UI preset
 - `/fuf reset` — reset all frames
 
 ## Free Hub
