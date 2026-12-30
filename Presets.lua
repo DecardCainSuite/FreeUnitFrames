@@ -6,6 +6,7 @@
 local ADDON, ns = ...
 
 local FONT, SIZE = "ARIALN", 14              -- a font of the game: presets never need another addon's files
+                                             -- (Free UI's layout keeps the player's own font, see the applier)
 
 -- text: format, point, attach (FRAME / HEALTH / POWER), x, y
 local function T(format, point, attach, x, y, size)
@@ -213,7 +214,14 @@ if LFL and LFL.RegisterApplier then
             if o.comboInPack and cp then cp.enable = false; ns.UpdateAll() end
             return
         end
-        ns.ApplyLayoutPreset("freeui")
+        -- 0.17.0: the font the player already uses stays (new players have Arial Narrow; a font missing on this
+        -- computer is drawn with Arial Narrow by LibFreeMedia)
+        local default = FONT
+        local font = ns.Global().font
+        if type(font) == "string" and font ~= "" then FONT = font end
+        local ok, err = pcall(ns.ApplyLayoutPreset, "freeui")
+        FONT = default
+        if not ok then error(err, 0) end
         for unit, key in pairs({ player = "UF:player", target = "UF:target", targettarget = "UF:targettarget", focus = "UF:focus",
                                  pet = "UF:pet", party = "UF:party", boss = "UF:boss" }) do
             local e, c = layout[key], ns.Unit(unit)
