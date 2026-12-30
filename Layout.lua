@@ -269,6 +269,8 @@ local TYPE_TOKENS = {
     defensive = "BIG_DEFENSIVE", external = "EXTERNAL_DEFENSIVE", cancelable = "CANCELABLE",
 }
 
+local PURGE_EDGE = { 0.71, 0.55, 1.00 }
+
 local function StyleButton(container, button)
     local c = container.fufCfg
     if not button.fufIcon then
@@ -323,7 +325,11 @@ local function StyleButton(container, button)
     end
     -- border coloured by debuff type: Blizzard colours this texture itself
     if button.ClearDispelTypeTextures then button:ClearDispelTypeTextures() end
-    button.fufDispel:SetVertexColor(0, 0, 0, 1)
+    local purge = container.fufPurge[button]       -- a buff you can remove from an enemy: a violet edge
+    button.fufDispel:SetVertexColor(purge and PURGE_EDGE[1] or 0, purge and PURGE_EDGE[2] or 0, purge and PURGE_EDGE[3] or 0, 1)
+    local inset = purge and 2 or 1
+    button.fufIcon:ClearAllPoints()
+    button.fufIcon:SetPoint("TOPLEFT", inset, -inset); button.fufIcon:SetPoint("BOTTOMRIGHT", -inset, inset)
     if c.typeBorder and container.fufHarmful and button.AddDispelTypeTexture then
         button:AddDispelTypeTexture(button.fufDispel, {
             style = DISPEL_STYLE and DISPEL_STYLE.PreserveAsset or nil,
@@ -337,10 +343,11 @@ local function BuildAurasContainer(frame, key)
     local ct = CreateFrame("AuraContainer", name, frame, "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate")
     ct:Hide()
     ct:SetSize(1, 1)
-    ct.fufKnown, ct.fufActive, ct.fufButtons = {}, {}, {}
+    ct.fufKnown, ct.fufActive, ct.fufButtons, ct.fufPurge = {}, {}, {}, {}
     ct.fufHarmful = (key == "Debuffs")
     ct.fufHelpful = (key == "Buffs")
     frame[key] = ct
+    return ct
 end
 
 -- ------------------------------------------------------------ aura preview (test / unlock mode)
@@ -351,7 +358,29 @@ local SAMPLE_DEBUFFS = { "Spell_Shadow_ShadowWordPain", "Spell_Nature_Slow", "Sp
     "Ability_Warrior_Sunder", "Spell_Frost_FrostNova", "Spell_Nature_FaerieFire", "Spell_Shadow_AbominationExplosion" }
 local SAMPLE_TYPE = { { 0.20, 0.60, 1.00 }, { 0.60, 0.00, 1.00 }, { 0.60, 0.40, 0.00 }, { 0.00, 0.60, 0.00 }, { 0.80, 0.00, 0.00 } }
 local SAMPLE_TIME = { "12", "4m", "", "38", "2m", "", "9", "55" }
-local function AuraPreview(frame, key, ct, c, show)
+-- samples of a zone: one icon per place, in the order of its kinds
+local SAMPLE_KIND = {
+    def = "Ability_Warrior_ShieldWall", mine = "Spell_Holy_Renew", short = "Spell_Holy_PowerWordShield", purge = "Spell_Holy_WordFortitude",
+    boss = "Spell_Shadow_AbominationExplosion", dispel = "Spell_Frost_FrostBolt02", cc = "Spell_Nature_Polymorph",
+    hmine = "Ability_Rogue_Rupture", other = "Ability_Warrior_Sunder",
+}
+local SAMPLE_EDGE = { purge = PURGE_EDGE, dispel = SAMPLE_TYPE[1] }
+local function ZoneSamples(frame, c, max)
+    local out, helpful = {}, c.kind == "HELPFUL"
+    for _, k in ipairs(ns.ZONE_KINDS[c.kind]) do
+        local n = c.quota and tonumber(c.quota[k.key]) or 0
+        if not ns.ZoneKindOn(frame.fufKey, c.kind, k.key) or (k.key == "purge" and not ns.CanPurge()) then n = 0 end
+        for _ = 1, n do
+            if #out < max then
+                out[#out + 1] = { SAMPLE_KIND[(k.key == "mine" and not helpful) and "hmine" or k.key],
+                                  SAMPLE_EDGE[k.key] or (helpful and { 0, 0, 0 } or SAMPLE_TYPE[5]) }
+            end
+        end
+    end
+    return out
+end
+-- max: a zone (its samples follow its limits); nil: a simple block
+local function AuraPreview(frame, key, ct, c, show, max)
     local pv = frame["fufPreview" .. key]
     if not show then
         if pv then pv:Hide() end
@@ -375,15 +404,17 @@ local function AuraPreview(frame, key, ct, c, show)
     else
         pv:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 6)
     end
-    pv:SetSize(c.perRow * (c.size + c.spacing) - c.spacing, c.rows * (c.size + c.spacing) - c.spacing)
+    local zone = max and ZoneSamples(frame, c, max)
+    local rows = zone and math.max(1, math.ceil(#zone / c.perRow)) or c.rows
+    pv:SetSize(c.perRow * (c.size + c.spacing) - c.spacing, rows * (c.size + c.spacing) - c.spacing)
     ct:SetAlpha(0)     -- hide the real auras of the test unit while the samples are shown
     local size, sp = c.size, c.spacing
-    local n = math.min(c.perRow * c.rows, 8)
+    local n = zone and #zone or math.min(c.perRow * c.rows, 8)
     local h = (c.growthX == "RIGHT") and "LEFT" or "RIGHT"
     local v = (c.growthY == "UP") and "BOTTOM" or "TOP"
     local dx = (c.growthX == "RIGHT") and 1 or -1
     local dy = (c.growthY == "UP") and 1 or -1
-    local harmful = key == "Debuffs"
+    local harmful = ct.fufHarmful
     for i = 1, math.max(n, #pv.icons) do
         local b = pv.icons[i]
         if i <= n then
@@ -400,8 +431,9 @@ local function AuraPreview(frame, key, ct, c, show)
             b:SetSize(size, size)
             b:ClearAllPoints()
             b:SetPoint(v .. h, pv, v .. h, dx * col * (size + sp), dy * row * (size + sp))
-            b.icon:SetTexture("Interface\\Icons\\" .. (harmful and SAMPLE_DEBUFFS or SAMPLE_BUFFS)[(i - 1) % 8 + 1])
+            b.icon:SetTexture("Interface\\Icons\\" .. (zone and zone[i][1] or (harmful and SAMPLE_DEBUFFS or SAMPLE_BUFFS)[(i - 1) % 8 + 1]))
             local bc = (harmful and c.typeBorder) and SAMPLE_TYPE[(i - 1) % 5 + 1] or { 0, 0, 0 }
+            if zone then bc = c.typeBorder and zone[i][2] or { 0, 0, 0 } end
             b.border:SetVertexColor(bc[1], bc[2], bc[3], 1)
             AuraTextStyle(b.time, c, "duration", size)
             local dp = c.durationPoint or "CENTER"
@@ -457,17 +489,24 @@ local function RestyleButtons(ct)
     end
 end
 
--- the groups (filters) of one container, from our settings
+-- the groups (filters) of one simple block, from our settings: { key, filter, max, candidates }
+-- 0.17.0: several kinds ticked: always in this order, and each filter leaves out the kinds before it (no aura twice)
+local TYPE_ORDER = { "dispellable", "defensive", "external", "cc", "raid", "cancelable" }
 local function ContainerGroups(key, c)
     local base = (key == "Buffs") and "HELPFUL" or "HARMFUL"
     if c.who == "mine" then base = base .. "|PLAYER" elseif c.who == "others" then base = base .. "|!PLAYER" end
-    local groups = {}
-    if c.types and next(c.types) then
-        for t, on in pairs(c.types) do
-            if on and TYPE_TOKENS[t] then groups["fuf_" .. t] = base .. "|" .. TYPE_TOKENS[t] end
+    -- a maximum also hides what never ends: "Has an end" is a very long maximum
+    local maxD = ((c.maxDuration or 0) > 0) and c.maxDuration or (c.durationMode == "timed" and 1e9) or nil
+    local candidates = maxD and { maxDuration = maxD } or nil
+    local num = c.perRow * c.rows
+    local groups, without = {}, ""
+    for _, t in ipairs(TYPE_ORDER) do
+        if c.types and c.types[t] then
+            groups[#groups + 1] = { key = "fuf_" .. t, filter = base .. "|" .. TYPE_TOKENS[t] .. without, max = num, candidates = candidates }
+            without = without .. "|!" .. TYPE_TOKENS[t]
         end
     end
-    if not next(groups) then groups.fuf_all = base end
+    if #groups == 0 then groups[1] = { key = "fuf_all", filter = base, max = num, candidates = candidates } end
     return groups
 end
 
@@ -572,7 +611,8 @@ local function ContainerPoint(frame, key, c, buffsEl)
     local v = (c.growthY == "UP") and "BOTTOM" or "TOP"
     local anchor = frame
     if key == "Debuffs" and c.anchorTo == "BUFFS" and buffsEl and buffsEl:IsShown() then anchor = buffsEl end
-    if c.side == "TOP" then return { "BOTTOM" .. h, anchor, "TOP" .. h, c.x, c.y }, anchor
+    if c.side == "INSIDE" then return { v .. h, anchor, v .. h, c.x, c.y }, anchor   -- zones: from a corner of the frame
+    elseif c.side == "TOP" then return { "BOTTOM" .. h, anchor, "TOP" .. h, c.x, c.y }, anchor
     elseif c.side == "BOTTOM" then return { "TOP" .. h, anchor, "BOTTOM" .. h, c.x, c.y }, anchor
     elseif c.side == "LEFT" then return { v .. "RIGHT", anchor, v .. "LEFT", c.x, c.y }, anchor
     else return { v .. "LEFT", anchor, v .. "RIGHT", c.x, c.y }, anchor end
@@ -613,7 +653,8 @@ local function BuildEnchantRow(frame)
 end
 
 -- bc = the buffs settings (bc.enchants = the row's own settings); pt = where the buff container sits
-local function ApplyEnchants(frame, bc, pt)
+-- off = no buff block (zones): the row takes its place
+local function ApplyEnchants(frame, bc, pt, off)
     local e = bc.enchants
     local ef = frame.fufEnchants
     if frame.fufKey ~= "player" or not e or not e.enable then
@@ -642,7 +683,7 @@ local function ApplyEnchants(frame, bc, pt)
         PlaceOnScreen(ef, e.screen or { "CENTER", 0, -120 }, frame.fufKey)
     elseif place == "BUFFS" then
         local dy = (bc.growthY == "UP") and 1 or -1
-        local rows = bc.enable and bc.rows or 0
+        local rows = (bc.enable and not off) and bc.rows or 0
         ef:SetPoint(pt[1], frame, pt[3], pt[4], pt[5] + dy * rows * (size + sp))
     else
         local a = e.anchor or "BOTTOM"
@@ -664,30 +705,30 @@ local function ApplyEnchants(frame, bc, pt)
     EnchantUpdate(ef)
 end
 
-local function ApplyAurasContainer(frame, key, c, buffsEl)
-    local ct = frame[key]
-    -- weapon enchants of the player: their own row, whether the buffs are shown or not
-    if key == "Buffs" then ApplyEnchants(frame, c, (ContainerPoint(frame, key, c, buffsEl))) end
-    if not c.enable then
-        if ct.SetEnabled then ct:SetEnabled(false) end
-        ct:Hide()
-        AuraPreview(frame, key, ct, c, false)
-        return
-    end
+local function HideContainer(frame, key, ct, c)
+    if ct.SetEnabled then ct:SetEnabled(false) end
+    ct:Hide()
+    AuraPreview(frame, key, ct, c, false)
+end
+
+-- limit of a group; a group of the other side (friend / enemy) is closed with a limit of 0
+local function GroupMax(ct, g)
+    if g.side and g.side ~= ct.fufSide then return 0 end
+    return g.max
+end
+
+-- one container: place, size, unit, then its groups in order of priority
+local function SetupContainer(frame, key, ct, c, rows, pt, groups)
     ct.fufCfg = c
     ct.fufKeyUnit = frame.fufKey
     ct.fufFresh = {}   -- buttons made from here on are styled with the current settings when they are made
     local size, sp = c.size, c.spacing
-    local num = c.perRow * c.rows
-    ct:SetSize(c.perRow * (size + sp) - sp, c.rows * (size + sp) - sp)
-    -- position (same rules as before)
+    ct:SetSize(c.perRow * (size + sp) - sp, rows * (size + sp) - sp)
     ct:ClearAllPoints()
     local h = (c.growthX == "RIGHT") and "LEFT" or "RIGHT"
     local v = (c.growthY == "UP") and "BOTTOM" or "TOP"
-    local pt, anchor = ContainerPoint(frame, key, c, buffsEl)
     ct:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5])
     ct.fufAnchor = pt
-    if anchor ~= frame then anchor.fufPreviewOf = "Buffs" end
     -- unit first, and shown: the container only builds its groups while it is shown (as in ElvUI)
     local unit = frame.unit or frame:GetAttribute("unit")
     ct:SetUnit(unit or ""); ct.fufUnit = unit or ""
@@ -700,57 +741,345 @@ local function ApplyAurasContainer(frame, key, c, buffsEl)
     end
     ct:SetFlowLayoutPadding(0, 0, 0, 0)
     ct:SetFlowLayoutMaximumLineSize(c.perRow * (size + sp))
-    local layout = { elementWidth = size, elementHeight = size, elementSpacing = sp, lineSpacing = sp, groupSpacing = sp }
-    local candidates = ((c.maxDuration or 0) > 0) and { maxDuration = c.maxDuration } or nil
-    local sortM = SORT_METHOD and SORT_METHOD.Default
     local sortD = SORT_DIR and SORT_DIR.Normal
-    -- groups
-    local groups = ContainerGroups(key, c)
+    local wanted = {}
+    for _, g in ipairs(groups) do wanted[g.key] = true end
     for gk in pairs(ct.fufActive) do
-        if not groups[gk] then ct:SetAuraGroupMaxFrameCount(gk, 0); ct.fufActive[gk] = nil end
+        if not wanted[gk] then ct:SetAuraGroupMaxFrameCount(gk, 0); ct.fufActive[gk] = nil end
     end
-    for gk, filter in pairs(groups) do
+    for i, g in ipairs(groups) do
+        local gk = g.key
+        local layout = { elementWidth = size, elementHeight = size, elementSpacing = sp, lineSpacing = sp, groupSpacing = sp, layoutIndex = i }
+        -- the game's order (mine first), or the first to end first
+        local sortM = SORT_METHOD and (g.expiring and SORT_METHOD.ExpirationOnly or SORT_METHOD.Default)
         if ct.fufKnown[gk] then
-            ct:SetAuraGroupCandidateFilters(gk, candidates)
-            ct:SetAuraGroupFilterString(gk, filter)
-            ct:SetAuraGroupMaxFrameCount(gk, num)
+            ct:SetAuraGroupCandidateFilters(gk, g.candidates)
+            ct:SetAuraGroupFilterString(gk, g.filter)
+            ct:SetAuraGroupMaxFrameCount(gk, GroupMax(ct, g))
             if sortM then ct:SetAuraGroupSortMethod(gk, sortM, sortD) end
             ct:SetAuraGroupLayout(gk, layout)
         else
-            ct:AddAuraGroup(gk, filter, {
+            ct:AddAuraGroup(gk, g.filter, {
                 initializeFrame = function(button)
                     ct.fufButtons[button], ct.fufFresh[button] = true, true
+                    if g.purge then ct.fufPurge[button] = true end
                     StyleButton(ct, button)
                 end,
-                candidateFilters = candidates,
-                maxFrameCount = num,
+                candidateFilters = g.candidates,
+                maxFrameCount = GroupMax(ct, g),
                 sortMethod = sortM, sortDirection = sortD,
                 layout = layout,
             })
-            ct.fufKnown[gk] = filter
+            ct.fufKnown[gk] = g.filter
         end
-        ct.fufActive[gk] = filter
+        ct.fufActive[gk] = g.filter
     end
+    ct.fufGroups = groups
     RestyleButtons(ct)
     if ct.UpdateAllAuras then ct:UpdateAllAuras() end
+end
+
+-- the simple blocks (buffs, debuffs). off = the frame shows its zones instead
+local function ApplyAurasContainer(frame, key, c, buffsEl, off)
+    local ct = frame[key]
+    local pt, anchor = ContainerPoint(frame, key, c, buffsEl)
+    -- weapon enchants of the player: their own row, whether the buffs are shown or not
+    if key == "Buffs" then ApplyEnchants(frame, c, pt, off) end
+    if off or not c.enable then HideContainer(frame, key, ct, c); return end
+    if anchor ~= frame then anchor.fufPreviewOf = "Buffs" end
+    SetupContainer(frame, key, ct, c, c.rows, pt, ContainerGroups(key, c))
     AuraPreview(frame, key, ct, c, Samples(frame))
+end
+
+-- ------------------------------------------------------------ aura zones (0.17.0, what they show: Auras.lua)
+-- the zones follow the unit: an enemy and a friend do not have the same filters
+local function ZoneSides(frame, unit)
+    if not frame.fufZones then return end
+    local side = "friend"
+    if ns.ZONE_TWO_SIDED[frame.fufKey] then
+        local foe = ns.UnitIsFoe(unit)
+        if foe == nil then return end          -- no unit, or not told: as it was
+        side = foe and "foe" or "friend"
+    end
+    for _, ct in ipairs(frame.fufZones) do
+        if ct.fufSide ~= side then
+            ct.fufSide = side
+            for _, g in ipairs(ct.fufGroups or {}) do
+                if ct.fufKnown[g.key] then ct:SetAuraGroupMaxFrameCount(g.key, GroupMax(ct, g)) end
+            end
+        end
+    end
+end
+
+local function ZonesOn(cfg)
+    local z = cfg.zones
+    return (USE_CONTAINERS and z and z.enable and type(z.list) == "table") and true or false
+end
+ns.ZonesOn = ZonesOn
+
+local function ApplyZones(frame, cfg)
+    local list = ZonesOn(cfg) and cfg.zones.list or {}
+    frame.fufZones = frame.fufZones or {}
+    local unit = frame.unit or frame:GetAttribute("unit")
+    for i = 1, math.max(#list, #frame.fufZones) do
+        local z, key = list[i], "Zone" .. i
+        local ct = frame[key]
+        local max = z and z.enable and ns.ZoneMax(frame.fufKey, z) or 0
+        if max > 0 then
+            if not ct then ct = BuildAurasContainer(frame, key); frame.fufZones[i] = ct end
+            ct.fufHarmful, ct.fufHelpful = z.kind == "HARMFUL", z.kind == "HELPFUL"
+            local foe = ns.ZONE_TWO_SIDED[frame.fufKey] and ns.UnitIsFoe(unit)
+            ct.fufSide = foe and "foe" or "friend"
+            local rows = math.ceil(max / z.perRow)
+            local pt = ContainerPoint(frame, key, z)
+            if frame.fufIsPreview then
+                ct.fufAnchor = pt      -- samples only
+                ct:Hide()
+            else
+                SetupContainer(frame, key, ct, z, rows, pt, ns.ZoneGroups(frame.fufKey, z))
+            end
+            AuraPreview(frame, key, ct, z, Samples(frame), max)
+        elseif ct then
+            HideContainer(frame, key, ct, z or ct.fufCfg)
+        elseif i > #frame.fufZones then
+            -- keep the list without holes: an unused zone still gets its (empty) container
+            ct = BuildAurasContainer(frame, key); frame.fufZones[i] = ct
+        end
+    end
+end
+
+-- ------------------------------------------------------------ class buffs
+-- Player: a row of the class buffs the group can give. CHECK: a grey icon per buff, that the game covers with the real
+-- one while it is on you (an aura slot: it also works in combat). MISSING: only what is not there, out of combat.
+-- ACTIVE: only the ones you have. Party and raid: an icon on a member who lacks a buff, out of combat.
+local MISS_RED = { 1.00, 0.23, 0.19 }
+local function MarkIcon(parent)
+    local b = CreateFrame("Frame", nil, parent)
+    b.border = b:CreateTexture(nil, "BACKGROUND"); b.border:SetAllPoints(); b.border:SetTexture(WHITE)
+    b.border:SetVertexColor(MISS_RED[1], MISS_RED[2], MISS_RED[3], 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.icon:SetDesaturated(true); b.icon:SetVertexColor(0.75, 0.75, 0.75)
+    b:Hide()
+    return b
+end
+local ALL_CLASS_BUFFS = {}
+for _, f in ipairs(ns.CLASS_BUFFS) do for id in pairs(f.ids) do ALL_CLASS_BUFFS[id] = true end end
+
+-- text look of the row: the first zone, or the General fonts
+local function RowLook(c)
+    return { size = c.size, spacing = c.spacing, perRow = 8, growthX = "LEFT", growthY = "DOWN",
+             showDuration = c.showDuration ~= false, showCount = false, typeBorder = false,
+             durationSize = 0, countSize = 0, durationOutline = "OUTLINE", durationPoint = "CENTER" }
+end
+
+local function PlaceMarks(host, marks, n, c, corner, dx)
+    for i, b in ipairs(marks) do
+        if i <= n then
+            b:SetSize(c.size, c.size)
+            b:ClearAllPoints()
+            b:SetPoint(corner, host, corner, dx * (i - 1) * (c.size + c.spacing), 0)
+            b:Show()
+        else b:Hide() end
+    end
+end
+
+-- a slot in use or not (a slot out of use watches an empty list of spells)
+local function SlotOn(ct, f, on)
+    on = on and true or false
+    if ct.fufSlots[f.key] == on then return end
+    ct.fufSlots[f.key] = on
+    ct:SetAuraSlotCandidateFilters(f.key, { includeSpellIDs = on and f.ids or {} })
+end
+
+local function ClassRow(frame, c)
+    local row = frame.fufClassRow
+    local mode = c and c.mode or "OFF"
+    if mode == "OFF" then
+        if row then row:Hide() end
+        if frame.ClassAuras then HideContainer(frame, "ClassAuras", frame.ClassAuras, RowLook(c or { size = 22, spacing = 2 })) end
+        return
+    end
+    if not row then
+        row = CreateFrame("Frame", nil, frame)
+        row.marks = {}
+        frame.fufClassRow = row
+    end
+    row:SetFrameLevel(frame:GetFrameLevel() + 2)
+    row:SetSize(8 * (c.size + c.spacing), c.size)
+    row:ClearAllPoints()
+    row:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", c.x or 0, c.y or -3)
+    row:Show()
+    local samples = Samples(frame)
+    if frame.fufIsPreview then
+        if frame.ClassAuras then frame.ClassAuras:Hide() end
+        return
+    end
+    local ct = frame.ClassAuras or BuildAurasContainer(frame, "ClassAuras")
+    ct.fufHelpful, ct.fufHarmful = true, false
+    if mode == "MISSING" then HideContainer(frame, "ClassAuras", ct, RowLook(c)); return end
+    local pt = { "TOPRIGHT", frame, "BOTTOMRIGHT", c.x or 0, c.y or -3 }
+    local groups = {}
+    if mode == "ACTIVE" then
+        groups[1] = { key = "class", filter = "HELPFUL", max = 8, candidates = { includeSpellIDs = ALL_CLASS_BUFFS } }
+    end
+    SetupContainer(frame, "ClassAuras", ct, RowLook(c), 1, pt, groups)
+    ct:SetFrameLevel(frame:GetFrameLevel() + 4)      -- over the grey icons
+    ct:SetAlpha(samples and 0 or 1)
+    -- one slot per family, glued to its grey icon (only the grey icons move, never the game's buttons)
+    row.byKey = row.byKey or {}
+    ct.fufSlots = ct.fufSlots or {}
+    for _, f in ipairs(ns.CLASS_BUFFS) do
+        local base = row.byKey[f.key]
+        if not base then
+            base = MarkIcon(row)
+            base.icon:SetTexture(f.icon)
+            base:EnableMouse(true)
+            base:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+                GameTooltip:AddLine(f.label, 1, 1, 1)
+                GameTooltip:AddLine("Not on you", MISS_RED[1], MISS_RED[2], MISS_RED[3])
+                GameTooltip:Show()
+            end)
+            base:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            row.byKey[f.key] = base
+        end
+        if mode == "CHECK" and ct.fufSlots[f.key] == nil then
+            ct:AddAuraSlot(f.key, "HELPFUL", {
+                candidateFilters = { includeSpellIDs = f.ids },
+                sortMethod = SORT_METHOD and SORT_METHOD.Default, sortDirection = SORT_DIR and SORT_DIR.Normal,
+                initializeFrame = function(button)
+                    ct.fufButtons[button], ct.fufFresh[button] = true, true
+                    StyleButton(ct, button)
+                    button:ClearAllPoints()
+                    button:SetAllPoints(base)
+                end,
+            })
+            ct.fufSlots[f.key] = true
+        end
+        if ct.fufSlots[f.key] ~= nil and mode ~= "CHECK" then SlotOn(ct, f, false) end
+    end
+end
+
+-- which icons the row shows: when the group or the settings change (never in combat: the game's buttons hang on them)
+local function UpdateClassRow(frame, c)
+    local row = frame.fufClassRow
+    if not row or not c or c.mode == "OFF" then return end
+    local samples = Samples(frame)
+    local byKey = row.byKey or {}
+    if samples then
+        for _, b in pairs(byKey) do b:Hide() end
+        while #row.marks < 3 do row.marks[#row.marks + 1] = MarkIcon(row) end
+        PlaceMarks(row, row.marks, 3, c, "TOPRIGHT", -1)
+        for i, b in ipairs(row.marks) do
+            local miss = (i == 2) or c.mode == "MISSING"
+            if c.mode == "ACTIVE" then miss = false end
+            b.icon:SetTexture(ns.CLASS_BUFFS[i].icon)
+            b.icon:SetDesaturated(miss)
+            local col = miss and MISS_RED or { 0, 0, 0 }
+            b.border:SetVertexColor(col[1], col[2], col[3], 1)
+        end
+        return
+    end
+    for _, b in ipairs(row.marks) do b:Hide() end
+    local list
+    if c.mode == "CHECK" then
+        if InCombatLockdown() then return end
+        list = {}
+        local on = {}
+        for i, f in ipairs(ns.ExpectedBuffs("player", "ALL")) do list[i] = byKey[f.key]; on[f.key] = true end
+        for k, b in pairs(byKey) do if not on[k] then b:Hide() end end
+        for _, f in ipairs(ns.CLASS_BUFFS) do
+            if frame.ClassAuras and frame.ClassAuras.fufSlots[f.key] ~= nil then SlotOn(frame.ClassAuras, f, on[f.key]) end
+        end
+        PlaceMarks(row, list, #list, c, "TOPRIGHT", -1)
+    else
+        for _, b in pairs(byKey) do b:Hide() end
+        if c.mode ~= "MISSING" then return end
+        local miss = ns.MissingBuffs("player", "ALL")
+        for i, f in ipairs(miss) do
+            row.marks[i] = row.marks[i] or MarkIcon(row)
+            row.marks[i].icon:SetTexture(f.icon)
+        end
+        PlaceMarks(row, row.marks, #miss, c, "TOPRIGHT", -1)
+    end
+end
+
+-- party / raid member: the class buffs it lacks
+local function UpdateMissing(frame, c)
+    local m = frame.fufMissing
+    if not c or c.scope == "OFF" then if m then m:Hide() end; return end
+    if not m then
+        m = CreateFrame("Frame", nil, frame)
+        m.marks = {}
+        frame.fufMissing = m
+    end
+    m:SetFrameLevel(frame:GetFrameLevel() + 7)
+    m:SetSize(c.size, c.size)
+    m:ClearAllPoints()
+    m:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", c.x or 2, c.y or 2)
+    m:Show()
+    local list
+    if Samples(frame) then list = { ns.CLASS_BUFFS[2] }
+    else list = ns.MissingBuffs(frame.unit or frame:GetAttribute("unit") or "", c.scope, c.max) end
+    for i, f in ipairs(list) do
+        m.marks[i] = m.marks[i] or MarkIcon(m)
+        m.marks[i].icon:SetTexture(f.icon)
+    end
+    PlaceMarks(m, m.marks, #list, c, "BOTTOMLEFT", 1)
+end
+
+local classFrames = {}
+local function ApplyClassBuffs(frame, cfg)
+    if not USE_CONTAINERS then return end
+    -- the preview card is reused for every unit
+    local pc, mc = frame.fufKey == "player" and cfg.classBuffs or nil, cfg.missing
+    ClassRow(frame, pc)
+    UpdateClassRow(frame, pc)
+    UpdateMissing(frame, mc)
+    classFrames[frame] = ((pc and pc.mode ~= "OFF") or (mc and mc.scope ~= "OFF")) and true or nil
+    ns.classBuffsUsed = next(classFrames) and true or false
+end
+function ns.RefreshClassBuffs()
+    for frame in pairs(classFrames) do
+        local cfg = ns.Unit(frame.fufKey)
+        if cfg and not frame.fufIsPreview then
+            if frame.fufKey == "player" then UpdateClassRow(frame, cfg.classBuffs) end
+            UpdateMissing(frame, cfg.missing)
+        end
+    end
 end
 
 -- keeps the containers on the right unit (group frames change unit, target changes...)
 local function ContainersUpdate(self)
     local unit = self.unit or self:GetAttribute("unit")
-    for _, key in ipairs({ "Buffs", "Debuffs" }) do
-        local ct = self[key]
-        if ct and ct.fufCfg and ct.fufCfg.enable and ct:IsShown() then
+    ZoneSides(self, unit)
+    local function update(ct)
+        if ct and ct.fufCfg and ct:IsShown() then
             if ct.fufUnit ~= (unit or "") then ct:SetUnit(unit or ""); ct.fufUnit = unit or "" end   -- only on a new unit
             if ct.UpdateAllAuras then ct:UpdateAllAuras() end
         end
     end
+    update(self.Buffs); update(self.Debuffs); update(self.ClassAuras)
+    for _, ct in ipairs(self.fufZones or {}) do update(ct) end
+end
+-- a duel, a mind control, a PvP flag: the same unit becomes an enemy or a friend
+local function SideChanged(self, _, unit)
+    if unit and unit == self.unit then ZoneSides(self, unit) end
 end
 if USE_CONTAINERS then
     oUF:AddElement("FUFAuraContainers", ContainersUpdate,
-        function(self) return self.FUFAuraContainers and true end,
-        function() end)
+        function(self)
+            if ns.ZONE_TWO_SIDED[self.fufKey] and not self.__eventless and not self.fufIsPreview then
+                self:RegisterEvent("UNIT_FACTION", SideChanged)
+                self:RegisterEvent("UNIT_FLAGS", SideChanged)
+            end
+            return self.FUFAuraContainers and true
+        end,
+        function(self)
+            self:UnregisterEvent("UNIT_FACTION", SideChanged)
+            self:UnregisterEvent("UNIT_FLAGS", SideChanged)
+        end)
 end
 
 local function BuildAuras(frame, key)
@@ -761,8 +1090,8 @@ local function BuildAuras(frame, key)
         BuildAurasOUF(frame, key)
     end
 end
-local function ApplyAuras(frame, key, c, buffsEl)
-    if USE_CONTAINERS then return ApplyAurasContainer(frame, key, c, buffsEl) end
+local function ApplyAuras(frame, key, c, buffsEl, off)
+    if USE_CONTAINERS then return ApplyAurasContainer(frame, key, c, buffsEl, off) end
     return ApplyAurasOUF(frame, key, c, buffsEl)
 end
 
@@ -1861,8 +2190,10 @@ function ns.ApplyFrame(frame)
     ApplyTexts(frame, cfg)
 
     -- auras / castbar / class power
-    ApplyAuras(frame, "Buffs", cfg.buffs)
-    ApplyAuras(frame, "Debuffs", cfg.debuffs, frame.Buffs)
+    local zones = ZonesOn(cfg)
+    ApplyAuras(frame, "Buffs", cfg.buffs, nil, zones)
+    ApplyAuras(frame, "Debuffs", cfg.debuffs, frame.Buffs, zones)
+    if USE_CONTAINERS then ApplyZones(frame, cfg); ApplyClassBuffs(frame, cfg) end
     ApplyCastbar(frame, cfg.castbar, cfg)
     if frame.ClassPower then
         -- the options preview of the target card shows your combo points when they sit on the target frame

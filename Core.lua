@@ -172,6 +172,12 @@ local BASE = {
 
 BASE.buffs.enchants = enchants()
 
+-- 0.17.0: aura zones instead of the two blocks above (Auras.lua). Off: saved settings keep their blocks.
+BASE.zones = { enable = false }
+-- class buffs. Player: a row under the frame (OFF, CHECK, MISSING, ACTIVE). Party / raid: what a member lacks
+-- (OFF, MINE = what I can cast, ALL = what the group can give), out of combat.
+local function missing(size, max, x, y) return { scope = "OFF", size = size, spacing = 2, max = max, x = x, y = y } end
+
 local OVERRIDES = {
     player = {
         pos = { "CENTER", -310, -190 },
@@ -181,6 +187,7 @@ local OVERRIDES = {
         pvp = { enable = true },
         classPower = { enable = true },
         debuffs = { enable = true, filter = "all" },
+        classBuffs = { mode = "OFF", size = 22, spacing = 2, x = 0, y = -3, showDuration = true },
     },
     target = {
         pos = { "CENTER", 310, -190 },
@@ -226,6 +233,7 @@ local OVERRIDES = {
         range = { enable = true },
         role = { enable = true },
         group = { growth = "DOWN", spacing = 26, showPlayer = true, showSolo = false },
+        missing = missing(20, 2, 2, 6),
     },
     raid = {
         width = 80, height = 40, pos = { "TOPLEFT", 30, -30 },
@@ -242,6 +250,7 @@ local OVERRIDES = {
         range = { enable = true },
         group = { growth = "DOWN", spacing = 3, groupSpacing = 6, groupGrowth = "RIGHT", unitsPerGroup = 5, numGroups = 8,
                   groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },
+        missing = missing(20, 1, 2, 2),
     },
     boss = {
         width = 200, height = 36, pos = { "RIGHT", -260, 160 },
@@ -1055,6 +1064,7 @@ boot:SetScript("OnEvent", function(self, event, name)
         -- settings are loaded at login: the character name (needed for profiles) is known by then
         InitDB()
         db.errors = {}
+        if ns.ReadAuraKnowledge then ns.Safe("aura knowledge", ns.ReadAuraKnowledge) end
         ns.SpawnAll()
         if ns.InitMinimap then ns.Safe("minimap", ns.InitMinimap) end
     end

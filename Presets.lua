@@ -181,6 +181,18 @@ local function FreeUILook()
         ns.ApplyAuraPreset(c.buffs, "all")
         ns.ApplyAuraPreset(c.debuffs, "all")
     end
+    -- 0.17.0: aura zones (Auras.lua) take over from the blocks above; the blocks stay ready for "Aura display: Blocks"
+    for _, u in ipairs(ns.UNITS) do
+        local c = ns.Unit(u)
+        c.zones = { enable = u ~= "focustarget", list = ns.DefaultZones(u) }
+    end
+    -- weapon enchants: from the other end of the row of cooldowns (3 places of 28 from the left edge)
+    local e = ns.Unit("player").buffs.enchants
+    e.enable, e.place, e.growth, e.size, e.spacing = true, "FRAME", "RIGHT", 28, 2
+    e.anchor, e.x, e.y = "TOP", -96, 3
+    -- class buffs: the check row under the player, and what I can give to who lacks it
+    ns.Unit("player").classBuffs.mode = "CHECK"
+    ns.Unit("party").missing.scope, ns.Unit("raid").missing.scope = "MINE", "MINE"
 end
 
 table.insert(ns.LAYOUT_PRESETS, { key = "freeui", label = "Free UI (every frame, with places)", apply = FreeUILook })

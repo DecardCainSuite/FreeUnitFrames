@@ -1,3 +1,11 @@
+## Free Unit Frames 0.17.0
+
+- **Aura zones** (Auras page, "Aura display: Zones"): a frame can show its auras in several groups, each with its place, size and direction, and a limit for each kind of aura (defensives, mine, crowd control, dispellable...). The important kinds come first and an aura never shows twice.
+- **Free UI layout**: uses the zones on every frame. Yours sit against the frame, on the side of the centre of the screen; buffs over 2 minutes are left to the game's own buffs at the top right; party and raid members have fixed places for defensives, your heals and the debuffs that count.
+- **Buffs you can purge**: when your class can remove them, they come first on an enemy target or focus, with a violet edge, whatever their duration.
+- **Class buffs**: a row under the player frame shows the class buffs your group can give, grey with a red edge while one is missing. On party and raid frames, an icon marks who lacks a buff you can cast (out of combat).
+- **Blocks** (the display used until now) are unchanged for your existing profiles. Fixed there: "Has an end" had no effect, and an aura could show twice when several types were ticked.
+
 ## Free Unit Frames 0.16.0
 
 - **Free UI layout**: the combo bar stays off when your Free Auras pack already shows the combo points.
