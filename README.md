@@ -9,12 +9,15 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="curseforge/images/fuf_2_ingame.png" alt="ElvUI-style preset"><br><b>ElvUI-style preset</b><br><sub>Player, target, target of target, party and boss frames after one click on the preset.</sub></td>
+<td width="50%" valign="top"><img src="curseforge/images/fuf_2_ingame.png" alt="The Free UI look"><br><b>The Free UI look, in one click</b><br><sub>Player, target, pet, party and cast bars with their auras, in test mode.</sub></td>
 <td width="50%" valign="top"><img src="curseforge/images/fuf_3_options.png" alt="Texts"><br><b>Texts</b><br><sub>Add as many texts as you want, each with its own format, font, size, colour and outline.</sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="curseforge/images/fuf_4_portraits_auras.png" alt="Portraits and aura presets"><br><b>Portraits and aura presets</b><br><sub>3D, 2D or class portraits, inside or detached. Aura presets in one click.</sub></td>
 <td width="50%" valign="top"><img src="curseforge/images/fuf_5_groups.png" alt="Party, boss and raid"><br><b>Party, boss and raid</b><br><sub>Growth, spacing, sorting, range fading and test mode.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="curseforge/images/fuf_6_aura_zones.png" alt="Auras in zones"><br><b>Auras in zones</b><br><sub>Several groups of icons on one frame, each with its own place, size and limit.</sub></td>
 </tr>
 </table>
 

@@ -11,10 +11,11 @@
 ## Gallery (title — description)
 
 1. `images/fuf_1_banner.png` — **Free Unit Frames** — Unit frames exactly the way you want them.
-2. `images/fuf_2_ingame.png` — **ElvUI-style preset** — Player, target, target of target, party and boss frames after one click on the preset.
+2. `images/fuf_2_ingame.png` — **The Free UI look, in one click** — Player, target, pet, party and cast bars with their auras, in test mode.
 3. `images/fuf_3_options.png` — **Texts** — Add as many texts as you want, each with its own format, font, size, colour and outline.
 4. `images/fuf_4_portraits_auras.png` — **Portraits and aura presets** — 3D, 2D or class portraits, inside or detached. Aura presets in one click.
 5. `images/fuf_5_groups.png` — **Party, boss and raid** — Growth, spacing, sorting, range fading and test mode.
+6. `images/fuf_6_aura_zones.png` — **Auras in zones** — Several groups of icons on one frame, each with its own place, size and limit.
 
 ---
 
