@@ -2,6 +2,25 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Unit Frames 0.17.0
+
+- **Aura zones** (Auras page, "Aura display: Zones"): a frame can show its auras in several groups, each with its place, size and direction, and a limit for each kind of aura (defensives, mine, crowd control, dispellable...). The important kinds come first and an aura never shows twice.
+- **Free UI layout**: uses the zones on every frame. Yours sit against the frame, on the side of the centre of the screen; buffs over 2 minutes are left to the game's own buffs at the top right; party and raid members have fixed places for defensives, your heals and the debuffs that count.
+- **Buffs you can purge**: when your class can remove them, they come first on an enemy target or focus, with a violet edge, whatever their duration.
+- **Class buffs**: a row under the player frame shows the class buffs your group can give, grey with a red edge while one is missing. On party and raid frames, an icon marks who lacks a buff you can cast (out of combat).
+- **Free UI layout**: keeps the font you already use.
+- **Blocks** (the display used until now) are unchanged for your existing profiles. Fixed there: "Has an end" had no effect, and an aura could show twice when several types were ticked.
+- **Drop-down lists in Free Hub**: clicking a line of an open list works again.
+- **Icons with a duration and stacks** (poisons, auras): the two numbers no longer cover each other, on any icon size.
+- **Preview beside Free Hub**: stays on the screen when there is no room next to the window.
+- **Focus cast bar** (Free UI layout): sits under the focus frame instead of over it, where the spell name covered the unit's name. Existing profiles follow unless you moved or resized that bar.
+- **Raids and battlegrounds**: the game's own raid frames are hidden while the raid frames of Free Unit Frames are on. The game's raid manager (markers, ready check) stays; turn the raid frames off and the game's come back.
+
+## Free Unit Frames 0.16.0
+
+- **Free UI layout**: the combo bar stays off when your Free Auras pack already shows the combo points.
+- **Free UI layout, 1080p and 1200p screens**: the raid frames start above the chat, so a raid of 40 no longer covers it.
+
 ## Free Unit Frames 0.15.1
 
 - **Raid and party frames**: loading the interface while already in a group (a /reload in a battleground or a raid) no longer draws the members as a staircase.
