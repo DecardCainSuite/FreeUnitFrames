@@ -17,13 +17,44 @@ local DEBUFF_COLORS = {
 -- ------------------------------------------------------------ aura text look
 -- kind = "duration" or "count": font, outline, colour and size come from the aura settings
 -- (font / outline INHERIT = the General ones; size 0 = automatic from the icon size).
-local function AuraTextStyle(fs, c, kind, iconSize)
+local function AuraTextStyle(fs, c, kind, iconSize, fixed)
     if not fs then return end
-    local size = tonumber(c[kind .. "Size"]) or 0
+    local size = fixed or tonumber(c[kind .. "Size"]) or 0
     if size <= 0 then size = math.max(8, math.floor(iconSize * (kind == "duration" and 0.5 or 0.45))) end
     ns.SetFont(fs, size, c[kind .. "Outline"], c[kind .. "Font"])
     local col = c[kind .. "Color"]
     if type(col) == "table" then fs:SetTextColor(col[1] or 1, col[2] or 1, col[3] or 1) end
+end
+
+-- 0.17.0: the duration and the stack count of one icon never cover each other ("30m" under "135" on a poison, 30/12).
+-- The count can be secret, so nothing depends on its value: with both texts on, the count keeps the bottom right corner
+-- and a centred duration moves up by what is missing, 2 or 3 units on most icons. A duration at the bottom sends the
+-- count to the top right corner. Digits are about 0.7 of the font size high, the outline adds 1.
+-- Returns the size of the duration, how far up it goes, the corner of the count and its y (pure).
+function ns.AuraTextPlan(c, size, narrow)
+    local n, d = tonumber(c.countSize) or 0, tonumber(c.durationSize) or 0
+    if n <= 0 then n = math.max(8, math.floor(size * 0.45)) end
+    -- narrow: "30m" must fit in the width (weapon enchants always last minutes)
+    if d <= 0 then d = math.max(8, math.floor(size * (narrow and 0.45 or 0.5))) end
+    local place = c.durationPoint or "CENTER"
+    if not (c.showCount and c.showDuration) then return d, place == "TOP" and 2 or (place == "BOTTOM" and -2 or 0), "BOTTOMRIGHT", 1 end
+    if place == "BOTTOM" then return d, -2, "TOPRIGHT", 0 end
+    if place == "TOP" then return d, 2, "BOTTOMRIGHT", -1 end
+    local up = math.ceil(0.85 * n + 1 + 0.36 * d + 1 - size / 2)       -- top of the count, 1 free, half the duration
+    local room = math.floor(size / 2 - 0.36 * d)                       -- not out of the icon
+    return d, math.max(0, math.min(up, room)), "BOTTOMRIGHT", -1
+end
+local function AuraTexts(count, time, button, c, size, narrow)
+    local d, dy, corner, cy = ns.AuraTextPlan(c, size, narrow)
+    if count then
+        AuraTextStyle(count, c, "count", size)
+        count:ClearAllPoints(); count:SetPoint(corner, button, corner, narrow and 0 or 1, cy)
+    end
+    if time then
+        AuraTextStyle(time, c, "duration", size, d)
+        local dp = c.durationPoint or "CENTER"
+        time:ClearAllPoints(); time:SetPoint(dp, button, dp, 0, dy)
+    end
 end
 
 -- ------------------------------------------------------------ helpers
@@ -312,17 +343,11 @@ local function StyleButton(container, button)
             pcall(button.SetCancelAuraButtons, button, nil)
         end
     end
-    AuraTextStyle(button.fufCount, c, "count", c.size)
     button.fufCount:SetShown(c.showCount and true or false)
     button.fufCooldown:SetHideCountdownNumbers(not c.showDuration)
     -- duration numbers: size and place (Blizzard draws them; their format can't be changed)
     local cdText = button.fufCooldown.GetCountdownFontString and button.fufCooldown:GetCountdownFontString()
-    if cdText then
-        AuraTextStyle(cdText, c, "duration", c.size)
-        cdText:ClearAllPoints()
-        local dp = c.durationPoint or "CENTER"
-        cdText:SetPoint(dp, button, dp, 0, dp == "TOP" and 2 or (dp == "BOTTOM" and -2 or 0))
-    end
+    AuraTexts(button.fufCount, cdText, button, c, c.size)
     -- border coloured by debuff type: Blizzard colours this texture itself
     if button.ClearDispelTypeTextures then button:ClearDispelTypeTextures() end
     local purge = container.fufPurge[button]       -- a buff you can remove from an enemy: a violet edge
@@ -435,12 +460,8 @@ local function AuraPreview(frame, key, ct, c, show, max)
             local bc = (harmful and c.typeBorder) and SAMPLE_TYPE[(i - 1) % 5 + 1] or { 0, 0, 0 }
             if zone then bc = c.typeBorder and zone[i][2] or { 0, 0, 0 } end
             b.border:SetVertexColor(bc[1], bc[2], bc[3], 1)
-            AuraTextStyle(b.time, c, "duration", size)
-            local dp = c.durationPoint or "CENTER"
-            b.time:ClearAllPoints(); b.time:SetPoint(dp, b, dp, 0, dp == "TOP" and 2 or (dp == "BOTTOM" and -2 or 0))
+            AuraTexts(b.count, b.time, b, c, size)
             b.time:SetText(c.showDuration and SAMPLE_TIME[(i - 1) % 8 + 1] or "")
-            AuraTextStyle(b.count, c, "count", size)
-            b.count:ClearAllPoints(); b.count:SetPoint("BOTTOMRIGHT", 1, 1)
             b.count:SetText((c.showCount and i % 3 == 0) and tostring(i % 5 + 1) or "")
             b:Show()
         elseif b then
@@ -517,7 +538,7 @@ end
 local ENCHANT_SLOTS = { 16, 17, 18 }
 -- sample enchants (preview, test and unlock mode): { icon, seconds left, charges }
 local ENCHANT_SAMPLES = {
-    { "Interface\\Icons\\Ability_Poisons", 1500, 3 },
+    { "Interface\\Icons\\Ability_Poisons", 1500, 135 },
     { "Interface\\Icons\\Spell_Nature_RockBiter", 540, 0 },
 }
 local OPPOSITE = { TOPLEFT = "BOTTOMRIGHT", TOP = "BOTTOM", TOPRIGHT = "BOTTOMLEFT", LEFT = "RIGHT", CENTER = "CENTER",
@@ -690,16 +711,9 @@ local function ApplyEnchants(frame, bc, pt, off)
         ef:SetPoint(OPPOSITE[a] or "TOP", frame, a, e.x or 0, e.y or 0)
     end
     -- text look
-    local dp = e.durationPoint or "CENTER"
     for _, b in ipairs(ef.buttons) do
-        AuraTextStyle(b.count, e, "count", size)
-        b.count:ClearAllPoints(); b.count:SetPoint("BOTTOMRIGHT", -1, 1)
         local cdText = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-        if cdText then
-            AuraTextStyle(cdText, e, "duration", size)
-            cdText:ClearAllPoints()
-            cdText:SetPoint(dp, b, dp, 0, dp == "TOP" and 2 or (dp == "BOTTOM" and -2 or 0))
-        end
+        AuraTexts(b.count, cdText, b, e, size, true)
     end
     ef:Show()
     EnchantUpdate(ef)

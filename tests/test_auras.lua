@@ -133,6 +133,20 @@ end
 for name, pr in pairs(before) do
     if name ~= "Free UI" then eq("profile kept: " .. name, same(pr, FreeUnitFramesDB.profiles[name], "") or same(FreeUnitFramesDB.profiles[name], pr, "") or "same", "same") end
 end
+-- a duration and a stack count on one icon never cover each other, on every icon size and place (0.17.0)
+for _, dp in ipairs({ "CENTER", "TOP", "BOTTOM" }) do
+    for size = 20, 40 do for _, n in ipairs({ 0, 10 }) do for _, narrow in ipairs({ false, true }) do
+        local d, dy, corner, cy = NS.AuraTextPlan({ countSize = n, durationSize = 0, durationPoint = dp, showCount = true, showDuration = true }, size, narrow)
+        local c = n > 0 and n or math.max(8, math.floor(size * 0.45))
+        -- bottom and top of the digits (0.7 of the size, in the middle of the text's box)
+        local mid = dp == "CENTER" and size / 2 + dy or (dp == "TOP" and size + dy - d / 2 or dy + d / 2)
+        local cmid = corner == "BOTTOMRIGHT" and cy + c / 2 or size + cy - c / 2
+        local gap = math.abs(mid - cmid) - 0.35 * d - 0.35 * c
+        eq("texts apart " .. dp .. " " .. size .. " " .. n .. " " .. tostring(narrow), gap >= 2, true)
+        eq("inside " .. dp .. " " .. size, mid + 0.35 * d <= size + 1 and mid - 0.35 * d >= -1, true)
+    end end end
+end
+eq("no stacks: centred as before", select(2, NS.AuraTextPlan({ countSize = 0, durationSize = 0, showCount = false, showDuration = true }, 28)), 0)
 for _, e in ipairs(ERR) do bad = bad + 1; io.write("ERROR ", e, "\n") end
 for _, e in ipairs(FreeUnitFramesDB.errors or {}) do bad = bad + 1; io.write("ERROR ", e.where, ": ", e.error, "\n") end
 io.write(n - bad, " of ", n, " checks passed\n")

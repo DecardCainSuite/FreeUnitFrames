@@ -7,6 +7,7 @@
 - **Free UI layout**: keeps the font you already use.
 - **Blocks** (the display used until now) are unchanged for your existing profiles. Fixed there: "Has an end" had no effect, and an aura could show twice when several types were ticked.
 - **Drop-down lists in Free Hub**: clicking a line of an open list works again.
+- **Icons with a duration and stacks** (poisons, auras): the two numbers no longer cover each other, on any icon size.
 
 ## Free Unit Frames 0.16.0
 
