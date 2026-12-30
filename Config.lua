@@ -1137,41 +1137,83 @@ local function Build()
     -- ---------------- Auras
     p = pages.auras
     sub.auraView = sub.auraView or "layout"
-    -- the weapon enchant row exists on the player frame only
+    -- 0.17.0: a frame shows its auras by blocks (buffs, debuffs) or by zones; everything below follows that choice
+    local zonesOn = function() return ns.USE_AURA_CONTAINERS and Get("zones.enable") and true or false end
+    local hasClass = function() return IsUnit("player", "party", "raid") end
+    if ns.USE_AURA_CONTAINERS then
+        local modeRow = Row(p, LX, 0, COLW, 28)
+        Label(modeRow, "Aura display")
+        local modeSeg = Segmented(modeRow, { { false, "Blocks" }, { true, "Zones" } }, COLW - LABELW, zonesOn, function(v)
+            ns.SetZones(ns.Unit(scope), scope, v); Apply(); frame:Refresh()
+        end)
+        modeSeg:SetPoint("RIGHT", 0, 0); modeSeg:SetPoint("LEFT", LABELW, 0)
+        Hint(p, "Blocks: one group of buffs, one of debuffs. Zones: several groups, each with its place and a limit per kind of aura.", RX, -2, COLW)
+        local body = CreateFrame("Frame", nil, p)
+        body:SetPoint("TOPLEFT", 0, -40); body:SetPoint("BOTTOMRIGHT")
+        p = body
+    end
+    -- the weapon enchant row exists on the player frame only, the class buffs on the player, party and raid
     local function EffAura()
-        if sub.aura == "enchants" and scope ~= "player" then return "buffs" end
-        return sub.aura
+        if sub.aura == "enchants" and scope == "player" then return "enchants" end
+        if sub.aura == "class" and hasClass() then return "class" end
+        if zonesOn() then
+            local n = #(Get("zones.list") or {})
+            if n > 0 then return "zones.list." .. math.min(n, tonumber(sub.aura:match("^zones%.list%.(%d+)$")) or 1) end
+        end
+        return sub.aura == "debuffs" and "debuffs" or "buffs"
     end
     local AP = function(field) return function() return EffAura() .. "." .. field end end
     local EP = function(field) return function() return "buffs.enchants." .. field end end
     local asel2 = Segmented(p, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" } }, COLW,
         function() return EffAura() end, function(v) sub.aura = v; frame:Refresh() end, 28)
     asel2:SetPoint("TOPLEFT", LX, 0); Flow(asel2, LX, 0, COLW)
-    local asel3 = Segmented(p, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "enchants", "Weapon enchants" } }, COLW,
+    local asel3 = Segmented(p, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "enchants", "Enchants" }, { "class", "Class buffs" } }, COLW,
         function() return EffAura() end, function(v) sub.aura = v; frame:Refresh() end, 28)
     asel3:SetPoint("TOPLEFT", LX, 0); Flow(asel3, LX, 0, COLW)
-    OnRefresh(function() asel2:SetShown(scope ~= "player"); asel3:SetShown(scope == "player") end)
+    local asel4 = Segmented(p, { { "buffs", "Buffs" }, { "debuffs", "Debuffs" }, { "class", "Class buffs" } }, COLW,
+        function() return EffAura() end, function(v) sub.aura = v; frame:Refresh() end, 28)
+    asel4:SetPoint("TOPLEFT", LX, 0); Flow(asel4, LX, 0, COLW)
+    Dropdown(p, LX, 0, COLW, "Zone", function()
+        local out = {}
+        for i, z in ipairs(Get("zones.list") or {}) do
+            out[#out + 1] = { key = "zones.list." .. i, label = z.name .. (z.enable and "" or " (off)") }
+        end
+        if scope == "player" then out[#out + 1] = { key = "enchants", label = "Weapon enchants" } end
+        if hasClass() then out[#out + 1] = { key = "class", label = "Class buffs" } end
+        return out
+    end, function() return EffAura() end, function(v) sub.aura = v; frame:Refresh() end, false, zonesOn)
+    OnRefresh(function()
+        local blocks, group = not zonesOn(), IsUnit("party", "raid")
+        asel2:SetShown(blocks and scope ~= "player" and not group); asel3:SetShown(blocks and scope == "player"); asel4:SetShown(blocks and group)
+    end)
     local isEnc = function() return EffAura() == "enchants" end
     local vsel = Segmented(p, { { "layout", "Layout" }, { "text", "Text" }, { "filter", "Filter" } }, COLW,
         function() return sub.auraView end, function(v) sub.auraView = v; frame:Refresh() end, 28)
     vsel:SetPoint("TOPLEFT", RX, 0); Flow(vsel, RX, 0, COLW)
-    OnRefresh(function() vsel:SetShown(not isEnc()) end)
-    local lay = function() return not isEnc() and sub.auraView == "layout" end
-    local txt = function() return not isEnc() and sub.auraView == "text" end
-    local fil = function() return not isEnc() and sub.auraView == "filter" end
+    local isCls = function() return EffAura() == "class" end
+    local isAura = function() return not isEnc() and not isCls() end
+    OnRefresh(function() vsel:SetShown(isAura()) end)
+    local lay = function() return isAura() and sub.auraView == "layout" end
+    local txt = function() return isAura() and sub.auraView == "text" end
+    local fil = function() return isAura() and sub.auraView == "filter" and not zonesOn() end
+    local zfil = function() return isAura() and sub.auraView == "filter" and zonesOn() end
+    local layB = function() return lay() and not zonesOn() end
+    local layZ = function() return lay() and zonesOn() end
 
     -- layout view
     SwitchRow(p, "Show", LX, y(2), COLW, AP("enable"), lay)
     SliderRow(p, "Icon size", LX, y(3), COLW, AP("size"), { lo = 8, hi = 64, step = 1, parse = positive }, lay)
     SliderRow(p, "Per row", LX, y(4), COLW, AP("perRow"), { lo = 1, hi = 20, step = 1, parse = positive }, lay)
-    SliderRow(p, "Rows", LX, y(5), COLW, AP("rows"), { lo = 1, hi = 6, step = 1, parse = positive }, lay)
+    SliderRow(p, "Rows", LX, y(5), COLW, AP("rows"), { lo = 1, hi = 6, step = 1, parse = positive }, layB)
+    Hint(p, "As many rows as the limits need (Filter view).", LX, y(5) - 6, COLW, layZ)
     SliderRow(p, "Spacing", LX, y(6), COLW, AP("spacing"), { lo = 0, hi = 10, step = 1, parse = zeroPlus }, lay)
     SwitchRow(p, "Duration numbers", LX, y(7), COLW, AP("showDuration"), lay)
     SwitchRow(p, "Stack count", LX, y(8), COLW, AP("showCount"), lay)
     SwitchRow(p, "Colour border by type", LX, y(9), COLW, AP("typeBorder"), lay)
     Hint(p, "Sizes, fonts, outline and colours of the numbers are in the Text view. \"Test frames\" or \"Unlock\" draws sample icons where the auras go.", LX, y(10), COLW, lay)
     Caption(p, "Placement", RX, y(2) + 12, lay)
-    SegRow(p, "Side", RX, y(2) - 10, COLW, { { "TOP", "Above" }, { "BOTTOM", "Below" }, { "LEFT", "Left" }, { "RIGHT", "Right" } }, AP("side"), lay)
+    SegRow(p, "Side", RX, y(2) - 10, COLW, { { "TOP", "Above" }, { "BOTTOM", "Below" }, { "LEFT", "Left" }, { "RIGHT", "Right" } }, AP("side"), layB)
+    SegRow(p, "Side", RX, y(2) - 10, COLW, { { "TOP", "Above" }, { "BOTTOM", "Below" }, { "LEFT", "Left" }, { "RIGHT", "Right" }, { "INSIDE", "Inside" } }, AP("side"), layZ)
     SegRow(p, "Grow", RX, y(3) - 10, COLW, { { "RIGHT", "Right" }, { "LEFT", "Left" } }, AP("growthX"), lay)
     SegRow(p, "New rows", RX, y(4) - 10, COLW, { { "UP", "Up" }, { "DOWN", "Down" } }, AP("growthY"), lay)
     SliderRow(p, "Offset X", RX, y(5) - 10, COLW, AP("x"), { lo = -200, hi = 200, step = 1, parse = any }, lay)
@@ -1248,7 +1290,10 @@ local function Build()
     end
     local presetItems = function()
         local out = {}
-        for _, pr in ipairs(ns.AURA_PRESETS) do out[#out + 1] = { key = pr.key, label = pr.label } end
+        for _, pr in ipairs(ns.AURA_PRESETS) do
+            -- the game cannot pick only the auras without an end
+            if pr.key ~= "permanent" or not ns.USE_AURA_CONTAINERS then out[#out + 1] = { key = pr.key, label = pr.label } end
+        end
         out[#out + 1] = { key = "custom", label = "Custom (set below)" }
         return out
     end
@@ -1266,7 +1311,9 @@ local function Build()
     whoSeg:SetPoint("RIGHT", 0, 0); whoSeg:SetPoint("LEFT", LABELW, 0)
     local durRow = Row(p, LX, y(5) - 14, COLW, 26, fil)
     Label(durRow, "Duration")
-    local durSeg = Segmented(durRow, { { "any", "Any" }, { "timed", "Has an end" }, { "permanent", "No end" } }, COLW - LABELW,
+    local durItems = { { "any", "Any" }, { "timed", "Has an end" } }
+    if not ns.USE_AURA_CONTAINERS then durItems[3] = { "permanent", "No end" } end
+    local durSeg = Segmented(durRow, durItems, COLW - LABELW,
         function() return Get(AP("durationMode")) end, function(v) SetFilter("durationMode", v) end)
     durSeg:SetPoint("RIGHT", 0, 0); durSeg:SetPoint("LEFT", LABELW, 0)
     local maxRow = SliderRow(p, "Max duration (s)", LX, y(6) - 14, COLW, AP("maxDuration"), {
@@ -1288,6 +1335,52 @@ local function Build()
             function(v) SetFilter("types." .. k[1], v or nil) end):SetPoint("RIGHT", 0, 0)
     end
     Hint(p, "Kinds come from the game's own flags. Ticking several shows auras matching any of them.", RX, y(8) - 6, COLW, fil)
+
+    -- filter view of a zone: buffs or debuffs, then a limit per kind, in order of priority
+    local ZP = function(field) return function() local e = EffAura(); return (e:find("^zones") and e or "zones.list.1") .. "." .. field end end
+    Caption(p, "Zone", LX, y(2) + 12, zfil)
+    local kindRow = Row(p, LX, y(2) - 10, COLW, 26, zfil)
+    Label(kindRow, "Shows")
+    local kindSeg = Segmented(kindRow, { { "HELPFUL", "Buffs" }, { "HARMFUL", "Debuffs" } }, COLW - LABELW,
+        function() return Get(ZP("kind")) end, function(v)
+            local z = Get(EffAura())
+            if z then ns.SetZoneKind(z, v); Apply(); frame:Refresh() end
+        end)
+    kindSeg:SetPoint("RIGHT", 0, 0); kindSeg:SetPoint("LEFT", LABELW, 0)
+    SliderRow(p, "Max duration (s)", LX, y(3) - 10, COLW, ZP("maxDuration"), {
+        lo = 0, hi = 600, step = 5, fmt = function(v) return (v and v > 0) and fmtNum(v) or "None" end, parse = zeroPlus,
+    }, zfil)
+    Hint(p, "Longer buffs, and those without an end, are hidden here: the game still shows yours at the top right of the screen. Defensives, buffs to purge and boss, dispellable or crowd control debuffs ignore this limit.", LX, y(4) - 6, COLW, zfil)
+    local reset = Button(p, "Reset the zones of this frame", 220, false, function()
+        local c = ns.Unit(scope)
+        c.zones.list = ns.DefaultZones(scope); Apply(); frame:Refresh()
+    end)
+    reset:SetPoint("TOPLEFT", LX, y(6) - 10); Flow(reset, LX, y(6) - 10)
+    OnRefresh(function() reset:SetShown(zfil()) end)
+    Caption(p, "Most icons of each kind (0 = hidden)", RX, y(2) + 12, zfil)
+    for kind, kinds in pairs(ns.ZONE_KINDS) do
+        for i, k in ipairs(kinds) do
+            local shown = function() return zfil() and Get(ZP("kind")) == kind and ns.ZoneKindOn(scope, kind, k.key) end
+            SliderRow(p, k.label, RX, y(i + 1) - 10, COLW, ZP("quota." .. k.key), { lo = 0, hi = 10, step = 1, parse = zeroPlus }, shown)
+        end
+    end
+    Hint(p, "The first kinds take the first icons. \"I can purge it\" only counts on an enemy, when your class can remove its buffs.", RX, y(7) - 6, COLW, zfil)
+
+    -- class buffs: a row under the player; an icon on the members who lack one
+    local clsP = function() return isCls() and scope == "player" end
+    local clsG = function() return isCls() and scope ~= "player" end
+    Caption(p, "Class buffs", LX, y(2) + 12, isCls)
+    SegRow(p, "Show", LX, y(2) - 10, COLW, { { "OFF", "Off" }, { "CHECK", "Check" }, { "MISSING", "Missing" }, { "ACTIVE", "Active" } }, "classBuffs.mode", clsP)
+    SliderRow(p, "Icon size", LX, y(3) - 10, COLW, "classBuffs.size", { lo = 8, hi = 64, step = 1, parse = positive }, clsP)
+    SliderRow(p, "Offset X", LX, y(4) - 10, COLW, "classBuffs.x", { lo = -300, hi = 300, step = 1, parse = any }, clsP)
+    SliderRow(p, "Offset Y", LX, y(5) - 10, COLW, "classBuffs.y", { lo = -300, hi = 300, step = 1, parse = any }, clsP)
+    Hint(p, "Check: one icon per class buff your group can give, grey with a red edge while it is not on you. Missing: only those not on you, out of combat. Active: only those on you.", LX, y(6) - 6, COLW, clsP)
+    SegRow(p, "Missing buffs", LX, y(2) - 10, COLW, { { "OFF", "Off" }, { "MINE", "Mine" }, { "ALL", "All" } }, "missing.scope", clsG)
+    SliderRow(p, "Icon size", LX, y(3) - 10, COLW, "missing.size", { lo = 8, hi = 64, step = 1, parse = positive }, clsG)
+    SliderRow(p, "Most icons", LX, y(4) - 10, COLW, "missing.max", { lo = 1, hi = 5, step = 1, parse = positive }, clsG)
+    SliderRow(p, "Offset X", LX, y(5) - 10, COLW, "missing.x", { lo = -200, hi = 200, step = 1, parse = any }, clsG)
+    SliderRow(p, "Offset Y", LX, y(6) - 10, COLW, "missing.y", { lo = -200, hi = 200, step = 1, parse = any }, clsG)
+    Hint(p, "An icon on the members who lack a class buff. Mine: only the buffs you can cast. The game hides auras in combat and in battleground matches: nothing is shown then.", LX, y(7) - 6, COLW, clsG)
 
     -- ---------------- Castbar
     p = pages.castbar

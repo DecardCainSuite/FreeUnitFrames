@@ -2,7 +2,7 @@
 ## Title: Free Unit Frames
 ## Notes: Fully customisable unit frames (player, target, focus, party, raid, boss...) built on oUF.
 ## Author: DecardCain
-## Version: 0.15.1
+## Version: 0.17.0
 ## X-Curse-Project-ID: 1788171
 ## Category: User Interface
 ## IconTexture: Interface\AddOns\FreeUnitFrames\Media\icon
@@ -23,6 +23,7 @@ Libs\oUF\oUF.xml
 
 Defaults.lua
 Core.lua
+Auras.lua
 Presets.lua
 Layout.lua
 Combo.lua
