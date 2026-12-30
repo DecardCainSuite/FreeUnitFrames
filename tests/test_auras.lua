@@ -147,6 +147,24 @@ for _, dp in ipairs({ "CENTER", "TOP", "BOTTOM" }) do
     end end end
 end
 eq("no stacks: centred as before", select(2, NS.AuraTextPlan({ countSize = 0, durationSize = 0, showCount = false, showDuration = true }, 28)), 0)
+-- the game's raid frames: hidden while ours are on, never moved in a fight, given back when ours are off (0.17.0)
+do
+    local f = CreateFrame("Frame", "CompactRaidFrameContainer", UIParent)
+    local move = f.SetParent
+    f.SetParent = function(self, p) if COMBAT then error("protected") end move(self, p) end
+    local raid = NS.Unit("raid")
+    local was = raid.enable
+    raid.enable = false; NS.HideNativeRaid()
+    eq("raid off: the game's frames stay", f:GetParent() == UIParent and f:GetAlpha(), 1)
+    raid.enable = true; COMBAT = true; NS.UpdateUnit("raid")
+    eq("in a fight: see-through", f:GetAlpha(), 0); eq("in a fight: not moved", f:GetParent() == UIParent, true)
+    COMBAT = false; NS.HideNativeRaid()
+    eq("after the fight: hidden", f:GetParent():IsShown(), false)
+    NS.UpdateUnit("raid"); eq("again: same place", f:GetParent() ~= UIParent, true)
+    raid.enable = false; NS.UpdateUnit("raid")
+    eq("raid off again: given back", f:GetParent() == UIParent and f:GetAlpha(), 1)
+    raid.enable = was; NS.UpdateUnit("raid")
+end
 for _, e in ipairs(ERR) do bad = bad + 1; io.write("ERROR ", e, "\n") end
 for _, e in ipairs(FreeUnitFramesDB.errors or {}) do bad = bad + 1; io.write("ERROR ", e.where, ": ", e.error, "\n") end
 io.write(n - bad, " of ", n, " checks passed\n")

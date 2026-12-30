@@ -341,6 +341,49 @@ local function SetSingleEnabled(f, on, unit)
     end
 end
 
+-- ------------------------------------------------------------ the game's raid frames
+-- 0.17.0: oUF hides the game's party frames but not its raid frames: both raids were on screen (30/12). While our raid
+-- frames are on, the game's container goes under a hidden frame; its groups are its children, so those made later are
+-- hidden with it. Nothing else of the game's code is touched (no events removed, no field written), and the raid
+-- manager (markers, ready check) stays. The container holds protected buttons: moved out of combat only; until then it
+-- is see-through, which the game allows at any time. Raid frames off: the container goes back where it was.
+local nativeShelf, nativeParent, nativeWant, nativeHooked
+function ns.HideNativeRaid()
+    local f = _G.CompactRaidFrameContainer
+    if not f or (f.IsForbidden and f:IsForbidden()) then return end
+    local g, cfg = ns.Global(), ns.Unit("raid")
+    local hide = (cfg and cfg.enable and g and g.hideBlizzard ~= false) and true or false
+    if not hide and not nativeWant and not nativeParent then return end   -- never touched
+    nativeWant = hide
+    f:SetAlpha(hide and 0 or 1)
+    if InCombatLockdown() then return end   -- PLAYER_REGEN_ENABLED below
+    if hide then
+        if not nativeShelf then
+            nativeShelf = CreateFrame("Frame", nil, UIParent)
+            nativeShelf:SetAllPoints()
+            nativeShelf:Hide()
+        end
+        if f:GetParent() ~= nativeShelf then
+            nativeParent = f:GetParent()
+            f:SetParent(nativeShelf)
+        end
+        if not nativeHooked then
+            nativeHooked = true
+            hooksecurefunc(f, "SetParent", function(_, p)
+                if nativeWant and p ~= nativeShelf then C_Timer.After(0, ns.HideNativeRaid) end
+            end)
+        end
+    elseif nativeParent then
+        f:SetParent(nativeParent)
+        nativeParent = nil
+    end
+end
+do
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do ev:RegisterEvent(e) end
+    ev:SetScript("OnEvent", function() if objects.raid then ns.Safe("game raid frames", ns.HideNativeRaid) end end)
+end
+
 -- ------------------------------------------------------------ public update API
 -- global scale x frame scale. The object is scaled, its holder (position) is not:
 -- the object is pinned to the holder with no offset, so it grows around that point.
@@ -377,6 +420,7 @@ end
 
 function ns.UpdateUnit(key)
     if not objects[key] then return end
+    if key == "raid" then ns.Safe("game raid frames", ns.HideNativeRaid) end
     if InCombatLockdown() then ns.Queue(key); return end
     local cfg = ns.Unit(key)
     local obj = objects[key]
