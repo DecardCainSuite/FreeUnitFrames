@@ -1458,9 +1458,7 @@ local function Abbr(n)
     return tostring(math.floor(n))
 end
 local function Level(d)
-    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(d.level)
-    local r, g, b = RGBOf(c)
-    return Hex(r or 1, g or 0.82, b or 0), tostring(d.level)
+    return Hex(ns.LevelColour(nil, d.level)), tostring(d.level)
 end
 local function SimTags()
     local T = {}

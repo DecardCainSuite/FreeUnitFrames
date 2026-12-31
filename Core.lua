@@ -715,14 +715,61 @@ do
         return format("%s", name)
     end
     Events["fuf:targetname"] = "UNIT_TARGET UNIT_NAME_UPDATE"
+    -- 0.18.0: the colour of a level, asked to the game for this very unit, as its own target frame does. The quest rule
+    -- (GetQuestDifficultyColor, GetCreatureDifficultyColor), used before, turns grey too early on Forever. When the game
+    -- does not answer (or without a unit): the rule of its own nameplate level (Blizzard_NamePlateLevelFrame, Camelot).
+    function ns.LevelColour(unit, level)
+        local names = QuestDifficultyColors
+        if level and level <= 0 then
+            local c = names and names.impossible
+            return c and c.r or 1, c and c.g or 0.1, c and c.b or 0.1
+        end
+        if unit and C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer and GetDifficultyColor then
+            local ok, d = pcall(C_PlayerInfo.GetContentDifficultyCreatureForPlayer, unit)
+            if ok and oUF:NotSecretValue(d) and d then
+                local c = GetDifficultyColor(d)
+                if c then return c.r, c.g, c.b end
+            end
+        end
+        local mine = (UnitEffectiveLevel or UnitLevel)("player")
+        local range = C_QuestLog and C_QuestLog.GetTrivialRange and C_QuestLog.GetTrivialRange()
+        if names and level and oUF:NotSecretValue(mine) and mine and oUF:NotSecretValue(range) and range then
+            local diff = level - mine
+            local c = names[(diff < -range and "trivial") or (diff <= -3 and "standard") or (diff <= 2 and "difficult")
+                or (diff <= 4 and "verydifficult") or "impossible"]
+            if c then return c.r, c.g, c.b end
+        end
+        return 1, 0.82, 0
+    end
+    local function levelHex(u, l)
+        local r, g, b = ns.LevelColour(u, l)
+        return format("|cff%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+    end
+    -- the colour before a level in a text ("[difficulty][smartlevel]"): oUF's own tag follows the quest rule
+    Methods["difficulty"] = function(u)
+        local attack = UnitCanAttack("player", u)
+        if not oUF:NotSecretValue(attack) or not attack then return end
+        local l = (UnitEffectiveLevel or UnitLevel)(u)
+        if not oUF:NotSecretValue(l) then l = nil end
+        return levelHex(u, l)
+    end
+    Events["difficulty"] = "UNIT_FACTION UNIT_LEVEL PLAYER_LEVEL_UP"
+    -- your own level changes the colour of every level on screen: read again once the game has it
+    local up = CreateFrame("Frame")
+    up:RegisterEvent("PLAYER_LEVEL_UP")
+    up:SetScript("OnEvent", function()
+        C_Timer.After(0.5, function()
+            for _, f in ipairs(oUF.objects or {}) do
+                if f.UpdateTags and f:IsVisible() then ns.Safe("level colour", f.UpdateTags, f) end
+            end
+        end)
+    end)
     -- level coloured by difficulty (yellow = same level), "??" for skull units
     Methods["fuf:level"] = function(u)
         local l = UnitLevel(u)
         if not oUF:NotSecretValue(l) then return format("%s", l) end
-        local c = (GetCreatureDifficultyColor and GetCreatureDifficultyColor(l)) or (GetQuestDifficultyColor and GetQuestDifficultyColor(l))
         local text = (l and l > 0) and tostring(l) or "??"
-        if c then return format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, text) end
-        return text
+        return levelHex(u, l) .. text .. "|r"
     end
     Events["fuf:level"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_FACTION"
     -- 0.18.0: your threat on this enemy ("87"), nothing without a group or a pet

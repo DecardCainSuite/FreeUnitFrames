@@ -178,6 +178,33 @@ eq("6+ was off: raid from 2", displays(4, false) .. NS.DisplayFrom("raid10"), "r
 FreeUnitFramesDB.profiles.o2 = { units = { raid = { width = 90, group = { raidOnly = true } }, party = { group = { showSolo = true } } } }; NS.SetProfile("o2")
 eq("6+ was on: as before", displays(1) .. displays(5, false) .. displays(6, true), "partypartyraid")
 
+-- the level takes the game's colour for the unit, not the quest colour
+do
+    local names = { [0] = "trivial", "standard", "difficult", "verydifficult", "impossible" }
+    local was = { QuestDifficultyColors, GetDifficultyColor, C_PlayerInfo, C_QuestLog, UnitLevel, UnitEffectiveLevel, UnitCanAttack }
+    QuestDifficultyColors = { trivial = { r = 0.5, g = 0.5, b = 0.5 }, standard = { r = 0.25, g = 0.75, b = 0.25 },
+        difficult = { r = 1, g = 0.82, b = 0 }, verydifficult = { r = 1, g = 0.5, b = 0.25 }, impossible = { r = 1, g = 0.1, b = 0.1 } }
+    GetDifficultyColor = function(d) return QuestDifficultyColors[names[d]] end
+    local answer
+    C_PlayerInfo = { GetContentDifficultyCreatureForPlayer = function() if answer == "error" then error("no unit") end return answer end }
+    C_QuestLog = { GetTrivialRange = function() return 8 end }
+    UnitLevel = function(u) return u == "player" and 60 or 53 end
+    UnitEffectiveLevel, UnitCanAttack = UnitLevel, function() return true end
+    local function name(u, l) local r, g = NS.LevelColour(u, l); for k, c in pairs(QuestDifficultyColors) do if c.r == r and c.g == g then return k end end end
+    for d = 0, 4 do answer = d; eq("game says " .. names[d], name("target", 53), names[d]) end
+    local M = FreeUnitFramesTags or (NS.oUF or oUF).Tags.Methods
+    answer = 1
+    eq("tag [difficulty]", M["difficulty"]("target"), "|cff40bf40")
+    eq("tag [fuf:level]", M["fuf:level"]("target"), "|cff40bf4053|r")
+    answer = "error"
+    for l, want in pairs({ [51] = "trivial", [52] = "standard", [57] = "standard", [58] = "difficult", [62] = "difficult", [63] = "verydifficult", [65] = "impossible" }) do
+        eq("no answer, level " .. l, name("target", l), want)
+    end
+    eq("skull", name("target", -1), "impossible"); eq("preview", name(nil, 60), "difficult")
+    UnitCanAttack = function() return false end; eq("friend: no colour", M["difficulty"]("target"), nil)
+    QuestDifficultyColors, GetDifficultyColor, C_PlayerInfo, C_QuestLog, UnitLevel, UnitEffectiveLevel, UnitCanAttack = unpack(was, 1, 7)
+end
+
 -- Free UI: the dragon is clear of the raid marker, for a profile made before too; a moved one stays
 NS.SetProfile("Free UI", NS.CurrentProfile()); NS.ApplyLayoutPreset("freeui")
 eq("preset: dragon left", NS.Unit("target").classif.point .. NS.Unit("target").classif.x, "LEFT-14")

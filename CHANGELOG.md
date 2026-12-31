@@ -6,6 +6,7 @@
 - **Threat glow on an enemy**: "Glow when you have threat" now follows your threat on that enemy, in a group or with a pet.
 - **A display for each group size**: Party, Raid 10, Raid 20 and Raid 40, each with the number of players it starts from, its own size, spacing and layout, and its own place if you want one. The frames change by themselves when the group grows, in combat too. Raid card, Group tab. Nothing changes until you edit it; "Suggested sizes" gives larger frames to 10 players and smaller ones to 40.
 - **Raid frames in a party**: set "From" to 2 on Raid 10 and turn Party off. This replaces "Only in raids of 6+"; if you had turned that off, your raid frames start from 2 players.
+- **Level colour**: the level in a text now has the same colour as in the game (grey, green, yellow, orange, red). Mobs that should be green were shown in grey.
 - **Shaman totems**: with buffs set to "mine", totem buffs are found by their spell, so they should no longer vanish when a totem is replaced. The same totem buff from another shaman of the group shows too.
 - **Castbar in class colour**: works on the target and the focus too.
 - **Power bar**: energy and mana move smoothly on the single frames.
