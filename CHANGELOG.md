@@ -8,6 +8,7 @@
 - **Raid frames in a party**: set "From" to 2 on Raid 10 and turn Party off. This replaces "Only in raids of 6+"; if you had turned that off, your raid frames start from 2 players.
 - **Level colour**: the level in a text now has the same colour as in the game (grey, green, yellow, orange, red). Mobs that should be green were shown in grey.
 - **Shaman totems**: with buffs set to "mine", totem buffs are found by their spell, so they should no longer vanish when a totem is replaced. The same totem buff from another shaman of the group shows too.
+- **Options window**: texts and buttons no longer cover each other (Healer, General and other pages), also when the window is narrow.
 - **Castbar in class colour**: works on the target and the focus too.
 - **Power bar**: energy and mana move smoothly on the single frames.
 

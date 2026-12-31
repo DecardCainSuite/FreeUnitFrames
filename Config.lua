@@ -224,11 +224,20 @@ local function Segmented(parent, items, width, get, set, height)
     local bg = Fill(f, C.control); bg:SetAllPoints()
     local buttons = {}
     local function layout()
-        local w = (f:GetWidth() or width) / #items
-        if not w or w <= 0 then w = width / #items end
+        local total = f:GetWidth() or width
+        if total <= 0 then total = width end
+        -- 0.18.0: equal parts; when a name is longer than its part, each part follows its name
+        local need, sum, longest = {}, 0, 0
         for i, b in ipairs(buttons) do
-            b:SetSize(w - 2, height - 4)
-            b:SetPoint("LEFT", 1 + (i - 1) * w, 0)
+            need[i] = (b.label:GetStringWidth() or 0) + (items[i].icon and height + 3 or 8)
+            sum = sum + need[i]; longest = math.max(longest, need[i])
+        end
+        local equal, x = longest <= total / #items, 1
+        for i, b in ipairs(buttons) do
+            local w = equal and total / #items or sum <= total and need[i] + (total - sum) / #items or need[i] * total / sum
+            b:SetSize(math.max(1, w - 2), height - 4)
+            b:SetPoint("LEFT", x, 0)
+            x = x + w
         end
     end
     f:SetScript("OnSizeChanged", layout)
@@ -821,11 +830,11 @@ local function Build()
         end
         Caption(hp, "Mouseover macros", RX, y(5) - 4)
         Hint(hp, "Up to 3 spells: Make macros creates \"FUF Heal 1-3\" (cast on the frame under the cursor, else your target, else you) to put on your bars.", RX, y(5) - 20, COLW)
-        InputRow(hp, "Mouseover spell 1", RX, y(6) + 14, COLW, HP("hover1"))
-        InputRow(hp, "Mouseover spell 2", RX, y(7) + 14, COLW, HP("hover2"))
-        InputRow(hp, "Mouseover spell 3", RX, y(8) + 14, COLW, HP("hover3"))
+        InputRow(hp, "Mouseover spell 1", RX, y(7) + 4, COLW, HP("hover1"))
+        InputRow(hp, "Mouseover spell 2", RX, y(8) + 4, COLW, HP("hover2"))
+        InputRow(hp, "Mouseover spell 3", RX, y(9) + 4, COLW, HP("hover3"))
         local mk = Button(hp, "Make macros", 140, false, function() if ns.MakeHoverMacros then ns.MakeHoverMacros() end end)
-        mk:SetPoint("TOPLEFT", RX, y(9) + 10)
+        mk:SetPoint("TOPLEFT", RX, y(10) + 4); Flow(mk, RX, y(10) + 4)
         local ap = Button(hp, "Apply to the frames", 160, true, function() ApplyH(); frame:Refresh() end)
         ap:SetPoint("TOPLEFT", LX, y(11) + 8)
         local dl = Text(hp, 11, C.muted); dl:SetPoint("LEFT", ap, "RIGHT", 12, 0)
@@ -878,7 +887,7 @@ local function Build()
     mmSwitch:SetPoint("RIGHT", 0, 0)
     SwitchRow(p, "Show the game's cast bar too", RX, y(7), COLW, "keepBlizzardCast")
     Hint(p, "Off: the game's cast bar stays hidden while the player castbar is on. Changes apply after a /reload.", RX, y(8) - 4, COLW)
-    Hint(p, "Slash commands: /fuf (options), /fuf unlock, /fuf test, /fuf reset. Each frame, portrait, castbar and combo bar can override the border in its own tab.", RX, y(9) - 4, COLW)
+    Hint(p, "Slash commands: /fuf (options), /fuf unlock, /fuf test, /fuf reset. Each frame, portrait, castbar and combo bar can override the border in its own tab.", LX, y(11) - 4, COLW)
 
     -- profiles
     local function profileItems(exceptCurrent)
@@ -896,15 +905,15 @@ local function Build()
         function() return ns.CurrentProfile() end, function(v) ns.SetProfile(v); frame:Refresh() end)
     local newRow = Row(p, RX, y(11) - 4, COLW, 26)
     Label(newRow, "New profile")
-    local newBox = InputBox(newRow, COLW - LABELW - 2 * 76)
+    local newBox = InputBox(newRow, COLW - LABELW - 2 * 54)
     newBox:SetPoint("LEFT", LABELW, 0)
     local function newName() local t = (newBox:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""); return t ~= "" and t or nil end
-    local bNew = Button(newRow, "Empty", 72, false, function()
+    local bNew = Button(newRow, "Empty", 50, false, function()
         local n = newName(); if not n then return end
         newBox:SetText(""); newBox:ClearFocus(); ns.SetProfile(n); frame:Refresh()
     end)
-    bNew:SetPoint("RIGHT", -76, 0)
-    local bDup = Button(newRow, "Copy", 72, true, function()
+    bNew:SetPoint("RIGHT", -54, 0)
+    local bDup = Button(newRow, "Copy", 50, true, function()
         local n = newName(); if not n then return end
         newBox:SetText(""); newBox:ClearFocus(); ns.SetProfile(n, ns.CurrentProfile()); frame:Refresh()
     end)
@@ -917,7 +926,7 @@ local function Build()
     copyP.placeholder = "from another profile..."
     local delP = Dropdown(p, RX, y(13) - 4, COLW - 84, "Delete", function() return profileItems(true) end,
         function() return nil end, function(v) ns.DeleteProfile(v); frame:Refresh() end)
-    delP.placeholder = "choose a profile..."
+    delP.placeholder = "choose..."
     local bReset
     bReset = Button(p, "Reset", 76, false, function()
         -- two clicks within 4 seconds, so a profile is never wiped by accident
@@ -937,7 +946,7 @@ local function Build()
     bImp:SetPoint("RIGHT", 0, 0)
     local bExp = Button(ioRow, "Export", 96, false, function() ns.ExportProfile() end)
     bExp:SetPoint("RIGHT", bImp, "LEFT", -6, 0)
-    Hint(p, "Each character remembers its profile. \"Copy\" starts the new profile from the current one. Reset puts the current profile back to defaults. Export gives a text to paste on another character or account.", RX, y(15) - 4, COLW)
+    Hint(p, "Profiles: each character remembers its own. \"Copy\" starts the new profile from the current one. Reset puts the current profile back to defaults. Export gives a text to paste on another character or account.", LX, y(12) - 20, COLW)
 
     -- ---------------- Frame
     p = pages.frame
@@ -1473,8 +1482,9 @@ local function Build()
         { "classif", "Elite / rare" },
     }
     local IP = function(field) return function() return sub.ind .. "." .. field end end
-    local isel = Segmented(p, IND, COLW + 40, function() return sub.ind end, function(v) sub.ind = v; frame:Refresh() end, 28)
-    isel:SetPoint("TOPLEFT", LX, 0); Flow(isel, LX, 0, COLW + 40)
+    local isel = Segmented(p, IND, W - NAVW - 2 * PAD, function() return sub.ind end, function(v) sub.ind = v; frame:Refresh() end, 28)
+    isel:SetPoint("TOPLEFT", LX, 0); isel.flowFixed = true
+    onResize[#onResize + 1] = function(width) isel:SetWidth(width - NAVW - 2 * PAD) end   -- the whole page: eight names
     local indOK = function() return (sub.ind ~= "combat" and sub.ind ~= "resting") or scope == "player" end
     SwitchRow(p, "Show", LX, y(2), COLW, IP("enable"), indOK)
     SliderRow(p, "Size", LX, y(3), COLW, IP("size"), { lo = 6, hi = 64, step = 1, parse = positive }, indOK)
@@ -1528,15 +1538,32 @@ local function Build()
     Hint(p, "How many players the party frames are used for, and when the raid frames take over: Raid card, Group tab.", RX, y(3) + 4, COLW, function() return scope == "party" end)
     Hint(p, "Boss frames appear during encounters. Use Test to see them.", RX, 0, COLW, function() return scope == "boss" end)
 
+    do      -- (a block of its own: a Lua function holds 200 local variables at most)
     -- raid card (0.18.0): the display used for each group size, then the settings of the chosen one (Spawn.lua)
     local shown = ns.EditedDisplay
     local ranges = {}
     OnRefresh(function() if isRaid() then ranges = ns.DisplayRanges() end end)
     local function D(field) return function() return "@" .. shown() .. ":group." .. field end end
     local isTier = function() return isRaid() and ns.IS_TIER[shown()] or false end
-    local COLS = { 0, 200, 330, 460, 590, 720 }
+    -- columns of the table, for a page of any width: MINROW is the narrowest one
+    local MINROW, NARROW, COLS = MINW - NAVW - 2 * PAD, { 0, 132, 240, 348, 456, 566 }, { 0, 200, 330, 460, 590, 720 }
+    local place = {}
+    local function Place(obj, point, col, dx, dy) place[#place + 1] = { obj, point, col, dx, dy }; obj:SetPoint(point, COLS[col] + dx, dy) end
+    local wide = {}
+    onResize[#onResize + 1] = function(width)
+        local row = width - NAVW - 2 * PAD
+        local k = (row - MINROW) / (W - NAVW - 2 * PAD - MINROW)
+        for _, e in ipairs(place) do
+            local a, b = NARROW[e[3]], COLS[e[3]]
+            e[1]:SetPoint(e[2], a + (b - a) * k + e[4], e[5])
+        end
+        for _, o in ipairs(wide) do o[1]:SetWidth(row + o[2]) end
+    end
     Caption(p, "Display by group size", LX, 0, isRaid)
-    for i, t in ipairs({ "Display", "From (players)", "Width", "Height", "Spacing", "Used for" }) do Hint(p, t, LX + COLS[i], y(1) + 6, 120, isRaid) end
+    for i, t in ipairs({ "Display", "From (players)", "Width", "Height", "Spacing", "Used for" }) do 
+        local h = Text(p, 11, C.muted); h:SetText(t); Place(h, "TOPLEFT", i, LX, y(1) + 6)
+        OnRefresh(function() h:SetShown(isRaid()) end)
+    end
     local FIELDS = {
         { lo = 1, hi = 40, get = ns.DisplayFrom, set = ns.SetDisplayFrom },
         { lo = 20, hi = 500, get = function(k) return ns.Unit(k).width end, set = function(k, v) ns.Unit(k).width = v end },
@@ -1546,26 +1573,25 @@ local function Build()
     for i, k in ipairs(ns.DISPLAYS) do
         local r = CreateFrame("Button", nil, p)
         r:SetPoint("TOPLEFT", LX - 8, y(1) - 14 - (i - 1) * 36)
-        r:SetSize(COLW * 2 + 56, 34)
+        r:SetSize(W - NAVW - 2 * PAD + 8, 34); wide[#wide + 1] = { r, 8 }
         local bg = Fill(r, { 1, 1, 1, 0 }); bg:SetAllPoints()
         local bar = Fill(r, C.accent, "ARTWORK"); bar:SetPoint("TOPLEFT"); bar:SetSize(2, 34)
         local function changed() Apply(k); frame:Refresh() end
         local sw = Switch(r, function() return ns.Unit(k).enable end, function(v) ns.Unit(k).enable = v; changed() end)
         sw:SetPoint("LEFT", 8, 0)
         local name = Text(r, 14, C.text); name:SetPoint("LEFT", 54, 0); name:SetText(ns.UNIT_LABEL[k])
-        local use = Text(r, 13, C.dim); use:SetPoint("LEFT", 8 + COLS[6], 0)
+        local use = Text(r, 13, C.dim); Place(use, "LEFT", 6, 8, 0)
         for j, o in ipairs(FIELDS) do
-            local x = 8 + COLS[j + 1]
             local function set(v)
                 if not v then frame:Refresh(); return end
                 o.set(k, math.max(o.lo, math.min(o.hi, math.floor(v + 0.5)))); changed()
             end
-            local eb = InputBox(r, 56, 24); eb:SetJustifyH("CENTER"); eb:SetPoint("LEFT", x + 16, 0)
+            local eb = InputBox(r, 56, 24); eb:SetJustifyH("CENTER"); Place(eb, "LEFT", j + 1, 24, 0)
             eb:SetScript("OnEnterPressed", function(self) local v = tonumber(self:GetText()); self:ClearFocus(); set(v) end)
             eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); frame:Refresh() end)
             OnRefresh(function() if isRaid() and not eb:HasFocus() then eb:SetText(tostring(o.get(k))); eb:SetCursorPosition(0) end end)
-            for _, d in ipairs({ { "-", -1, x - 4 }, { "+", 1, x + 74 } }) do
-                local b = CreateFrame("Button", nil, r); b:SetSize(18, 24); b:SetPoint("LEFT", d[3], 0)
+            for _, d in ipairs({ { "-", -1, 4 }, { "+", 1, 82 } }) do
+                local b = CreateFrame("Button", nil, r); b:SetSize(18, 24); Place(b, "LEFT", j + 1, d[3], 0)
                 local t = Text(b, 16, C.dim); t:SetPoint("CENTER"); t:SetText(d[1])
                 b:SetScript("OnEnter", function() t:SetTextColor(unpack(C.accent)) end)
                 b:SetScript("OnLeave", function() t:SetTextColor(unpack(C.dim)) end)
@@ -1584,7 +1610,8 @@ local function Build()
                 or u[1] == u[2] and (u[1] .. (u[1] == 1 and " player" or " players")) or (u[1] .. " to " .. u[2] .. " players"))
         end)
     end
-    Hint(p, "The game picks the display with the highest \"From\" your group reaches, in combat too. Click a row to edit it below. Texts, auras and colours are shared by the three raid displays.", LX, y(6) + 4, COLW * 2 + 40, isRaid)
+    local how = Hint(p, "The game picks the display with the highest \"From\" your group reaches, in combat too. Click a row to edit it below. Texts, auras and colours are shared by the three raid displays.", LX, y(6) + 4, W - NAVW - 2 * PAD, isRaid)
+    how.flowFixed = true; wide[#wide + 1] = { how, 0 }
     local cl = Caption(p, "Layout", LX, y(7) - 2, isRaid)
     local cc = Caption(p, "Content", RX, y(7) - 2, isRaid)
     OnRefresh(function()
@@ -1607,8 +1634,9 @@ local function Build()
     local acts = Row(p, RX, y(12), COLW, 28, isTier)
     local bs = Button(acts, "Suggested sizes", 130, false, function() ns.SuggestTierSizes(); Apply("raid"); frame:Refresh() end)
     bs:SetPoint("LEFT", 0, 0)
-    local bc = Button(acts, "Copy layout to the other raids", 210, false, function() ns.CopyTierLayout(shown()); Apply("raid"); frame:Refresh() end)
+    local bc = Button(acts, "Copy layout to other raids", 185, false, function() ns.CopyTierLayout(shown()); Apply("raid"); frame:Refresh() end)
     bc:SetPoint("LEFT", bs, "RIGHT", 8, 0)
+    end
 
     -- ---------------- Combo points (player and target cards: both edit the player's combo points)
     -- Four views keep the page light: Look (sizes, style options), Colours (every part), Animation, Placement.
