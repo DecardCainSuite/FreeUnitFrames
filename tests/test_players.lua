@@ -76,21 +76,107 @@ z.maxDuration = 120; eq("shaman: zone with an end", #NS.ZoneGroups("party", z), 
 UnitClass = cl; NS.ResetShaman(); NS.UpdateUnit("player"); DrawAuras()
 eq("rogue again", shown(frame("player").Buffs), "stream renew")
 
--- raid frames in a party
+-- ------------------------------------------------------------ one display per group size (Spawn.lua)
 local r, pa = NS.Unit("raid"), NS.Unit("party")
 local function rule(k) return DRIVER["FreeUnitFrames_" .. k .. "Group"] end
+local function attr(k, a) return _G["FreeUnitFrames_" .. k]:GetAttribute(a) end
 eq("raid from 6", rule("raid"), "[@raid6,exists] show; hide")
 eq("party until 5", rule("party"), "[@raid6,exists] hide; [@party1,exists][@raid1,exists][group] show; hide")
-eq("raid header: raid only", frame("raid"):GetAttribute("showParty"), false)
-r.group.raidOnly = false; NS.UpdateUnit("raid")
-eq("raid header: party too", frame("raid"):GetAttribute("showParty"), true)
-eq("raid shown in a party", rule("raid"), "[@raid1,exists][@party1,exists][group] show; hide")
-eq("party gives way", rule("party"), nil); eq("party hidden", frame("party"):GetParent():IsShown(), false)
-pa.group.showSolo = true; NS.UpdateUnit("party")
-eq("party alone only", rule("party"), "[@raid1,exists][@party1,exists][group] hide; show")
-r.enable = false; NS.UpdateUnit("raid"); eq("raid off: party back", rule("party"), "[@raid6,exists] hide; show")
-r.enable, r.group.raidOnly, pa.group.showSolo = true, true, false; NS.UpdateUnit("raid"); NS.UpdateUnit("party")
-eq("as before", rule("party"), "[@raid6,exists] hide; [@party1,exists][@raid1,exists][group] show; hide")
+eq("nothing changed: a single raid header", tostring(_G.FreeUnitFrames_raid20) .. tostring(_G.FreeUnitFrames_raid40), "nilnil")
+eq("raid header: raid only", tostring(attr("raid", "showParty")) .. tostring(attr("raid", "showRaid")), "falsetrue")
+
+-- what the game's macro conditions give for a group of n players: in a party, in a raid (my own group has five members)
+local function holds(cond, n, raid)
+    for clause in (cond .. ";"):gmatch("%s*(.-)%s*;") do
+        local result, any, ok = clause:match("(%a+)$"), false, false
+        for c in clause:gmatch("%[(.-)%]") do
+            any = true
+            local kind, i = c:match("^@(%a+)(%d+),exists$"); i = tonumber(i)
+            if c == "group" then ok = ok or n > 1 or raid
+            elseif kind == "raid" then ok = ok or (raid and n >= i)
+            elseif kind == "party" then ok = ok or math.min(n, 5) - 1 >= i end
+        end
+        if not any or ok then return result == "show" end
+    end
+end
+local function displays(n, raid)
+    local out = {}
+    for _, k in ipairs({ "party", "raid", "raid20", "raid40" }) do if rule(k) and holds(rule(k), n, raid) then out[#out + 1] = k end end
+    return table.concat(out, "+")
+end
+-- exactly one display for every size, and the one asked for
+local function check(what, want)
+    local bad
+    for n = 1, 40 do
+        for _, raid in ipairs(n > 5 and { true } or { true, false }) do
+            if not (n == 1 and raid) then
+                local got = displays(n, raid)
+                if got ~= want(n) then bad = bad or (n .. (raid and " in a raid" or " in a party") .. ": " .. got .. ", not " .. want(n)) end
+            end
+        end
+    end
+    eq(what, bad, nil)
+end
+check("as before", function(n) return n < 2 and "" or n < 6 and "party" or "raid" end)
+
+local card = t; local t = NS.TierCfg
+r.width, r.height = 108, 50
+t.raid10.width, t.raid10.height, t.raid40.width, t.raid40.height = 150, 56, 96, 36; NS.UpdateUnit("raid")
+check("three raid displays", function(n) return n < 2 and "" or n < 6 and "party" or n < 11 and "raid" or n < 21 and "raid20" or "raid40" end)
+local function count(k) return select("#", _G["FreeUnitFrames_" .. k]:GetChildren()) end
+eq("own size", _G.FreeUnitFrames_raid40:GetAttribute("oUF-initialConfigFunction"):match("Width%((%d+)%)"), "96")
+local kids = Members("raid40", { "raid1", "raid2" })
+eq("frame of a display", kids[1].fufKey .. " " .. kids[1].fufTier .. " " .. NS.FrameCfg(kids[1]).height, "raid raid40 36")
+eq("the card keeps its size", r.width .. " " .. t.raid20.width .. " " .. tostring(r.tiers.raid20.width), "108 108 nil")
+t.raid40.width = 108; eq("same as the card: follows it", r.tiers.raid40.width, nil); t.raid40.width = 96
+NS.UpdateUnit("raid")
+eq("same corner for all", select(2, _G.FreeUnitFrames_raid40:GetPoint(1)) == select(2, _G.FreeUnitFrames_raid:GetPoint(1)), true)
+
+-- raid frames from 2 players
+r.tiers.raid10.enable, pa.enable = true, true
+NS.SetDisplayFrom("raid10", 2); NS.UpdateUnit("raid")
+check("raid look from 2", function(n) return n < 2 and "" or n < 11 and "raid" or n < 21 and "raid20" or "raid40" end)
+eq("shows a party", attr("raid", "showParty"), true); eq("raid 20 does not", attr("raid20", "showParty"), false)
+eq("party has no turn", rule("party"), nil)
+-- party until 10
+r.tiers.raid10.enable = false; NS.UpdateUnit("raid")
+check("party until 10", function(n) return n < 2 and "" or n < 11 and "party" or n < 21 and "raid20" or "raid40" end)
+eq("party shows raid members", tostring(attr("party", "showRaid")) .. attr("party", "unitsPerColumn"), "true5")
+r.tiers.raid10.enable = true; NS.SetDisplayFrom("raid10", 6); NS.UpdateUnit("raid")
+eq("party of 5 again", tostring(attr("party", "showRaid")) .. tostring(attr("party", "unitsPerColumn")), "falsenil")
+-- odd numbers
+NS.SetDisplayFrom("party", 4); NS.SetDisplayFrom("raid10", 5); NS.SetDisplayFrom("raid20", 25); NS.SetDisplayFrom("raid40", 25); NS.UpdateUnit("party")
+check("odd numbers", function(n) return n < 4 and "" or n < 5 and "party" or n < 25 and "raid" or "raid40" end)
+NS.SetDisplayFrom("party", 1); NS.UpdateUnit("party"); eq("alone too", displays(1), "party"); eq("alone: solo", attr("party", "showSolo"), true)
+NS.SetDisplayFrom("party", 2); NS.SetDisplayFrom("raid10", 6); NS.SetDisplayFrom("raid20", 11); NS.SetDisplayFrom("raid40", 21); NS.UpdateUnit("party")
+check("back", function(n) return n < 2 and "" or n < 6 and "party" or n < 11 and "raid" or n < 21 and "raid20" or "raid40" end)
+-- raid card off: party stays a party of 5
+r.enable = false; NS.UpdateUnit("raid"); check("raid off", function(n) return n >= 2 and n < 6 and "party" or "" end)
+r.enable = true; pa.enable = false; NS.UpdateUnit("party"); check("party off", function(n) return n < 6 and "" or n < 11 and "raid" or n < 21 and "raid20" or "raid40" end)
+pa.enable = true; NS.UpdateUnit("party")
+-- own place: where it was, then on its own
+local l1, t1 = _G.FreeUnitFrames_raid40:GetLeft(), _G.FreeUnitFrames_raid40:GetTop()
+NS.SetTierOwnPlace("raid40", true)
+eq("own place: does not move", math.abs(_G.FreeUnitFrames_raid40:GetLeft() - l1) < 1 and math.abs(_G.FreeUnitFrames_raid40:GetTop() - t1) < 1, true)
+t.raid40.pos = { "TOPLEFT", 50, -60 }; NS.UpdateUnit("raid")
+eq("moved alone", math.floor(_G.FreeUnitFrames_raid40:GetLeft() + 0.5) .. " " .. tostring(r.pos[1] ~= "TOPLEFT"), "50 true")
+NS.SetUnlocked(true); NS.SetUnlocked(false)
+NS.SetTierOwnPlace("raid40", false); eq("back at the raid's place", math.floor(_G.FreeUnitFrames_raid40:GetLeft() + 0.5), math.floor(l1 + 0.5))
+-- test mode: one raid display at a time
+NS.SetTestMode(true); NS.EditDisplay("raid10")
+eq("test: the chosen one", tostring(rule("raid")) .. tostring(rule("raid20")) .. tostring(rule("raid40")), "shownilnil")
+eq("test: ten places", attr("raid", "startingIndex"), -9)
+NS.SetTestMode(false); NS.EditDisplay("raid20")
+-- in a fight: nothing is touched, done after it
+COMBAT = true; local before = rule("raid"); NS.SetDisplayFrom("raid10", 3); NS.UpdateUnit("raid"); eq("in combat: later", rule("raid"), before)
+COMBAT = false; Fire("PLAYER_REGEN_ENABLED"); eq("after the fight", displays(3, false), "raid"); NS.SetDisplayFrom("raid10", 6)
+NS.SuggestTierSizes(); eq("suggested sizes", t.raid10.width .. "x" .. t.raid10.height .. " " .. t.raid40.width .. "x" .. t.raid40.height, "150x56 96x36")
+NS.ResetTab("raid", "group"); NS.UpdateUnit("raid"); eq("reset: one header again", tostring(rule("raid")) .. tostring(rule("raid20")), "[@raid6,exists] show; hidenil")
+-- an older profile
+FreeUnitFramesDB.profiles.o1 = { units = { raid = { width = 90, group = { raidOnly = false } } } }; NS.SetProfile("o1")
+eq("6+ was off: raid from 2", displays(4, false) .. NS.DisplayFrom("raid10"), "raid2")
+FreeUnitFramesDB.profiles.o2 = { units = { raid = { width = 90, group = { raidOnly = true } }, party = { group = { showSolo = true } } } }; NS.SetProfile("o2")
+eq("6+ was on: as before", displays(1) .. displays(5, false) .. displays(6, true), "partypartyraid")
 
 -- Free UI: the dragon is clear of the raid marker, for a profile made before too; a moved one stays
 NS.SetProfile("Free UI", NS.CurrentProfile()); NS.ApplyLayoutPreset("freeui")

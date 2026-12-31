@@ -943,6 +943,7 @@ local function Build()
     p = pages.frame
     local notPlayer = function() return scope == "party" or scope == "raid" end
     Caption(p, "Frame", LX, 0)
+    Hint(p, "Each raid display can have its own size: Group tab.", LX + 60, 0, COLW - 60, function() return scope == "raid" end)
     SwitchRow(p, "Enabled", LX, y(1), COLW, "enable")
     SliderRow(p, "Width", LX, y(2), COLW, "width", { lo = 20, hi = 500, step = 1, parse = positive })
     SliderRow(p, "Height", LX, y(3), COLW, "height", { lo = 8, hi = 120, step = 1, parse = positive })
@@ -1515,22 +1516,99 @@ local function Build()
     -- ---------------- Group
     p = pages.group
     local GROW = { { "DOWN", "Down" }, { "UP", "Up" }, { "RIGHT", "Right" }, { "LEFT", "Left" } }
-    Caption(p, "Layout", LX, 0)
-    SegRow(p, "Grow", LX, y(1), COLW, GROW, "group.growth")
-    SliderRow(p, "Spacing", LX, y(2), COLW, "group.spacing", { lo = 0, hi = 60, step = 1, parse = zeroPlus })
-    SegRow(p, "Groups grow", LX, y(3), COLW, GROW, "group.groupGrowth", function() return scope == "raid" end)
-    SliderRow(p, "Group spacing", LX, y(4), COLW, "group.groupSpacing", { lo = 0, hi = 60, step = 1, parse = zeroPlus }, function() return scope == "raid" end)
-    SliderRow(p, "Units per group", LX, y(5), COLW, "group.unitsPerGroup", { lo = 1, hi = 40, step = 1, parse = positive }, function() return scope == "raid" end)
-    SliderRow(p, "Number of groups", LX, y(6), COLW, "group.numGroups", { lo = 1, hi = 8, step = 1, parse = positive }, function() return scope == "raid" end)
-    Caption(p, "Content", RX, 0, function() return scope ~= "boss" end)
-    SwitchRow(p, "Include myself", RX, y(1), COLW, "group.showPlayer", function() return scope ~= "boss" end)
+    local isRaid = function() return scope == "raid" end
+    local notRaid = function() return scope ~= "raid" end
+    -- party and boss cards
+    Caption(p, "Layout", LX, 0, notRaid)
+    SegRow(p, "Grow", LX, y(1), COLW, GROW, "group.growth", notRaid)
+    SliderRow(p, "Spacing", LX, y(2), COLW, "group.spacing", { lo = 0, hi = 60, step = 1, parse = zeroPlus }, notRaid)
+    Caption(p, "Content", RX, 0, function() return scope == "party" end)
+    SwitchRow(p, "Include myself", RX, y(1), COLW, "group.showPlayer", function() return scope == "party" end)
     SwitchRow(p, "Show when solo", RX, y(2), COLW, "group.showSolo", function() return scope == "party" end)
-    SegRow(p, "Sort by", RX, y(2), COLW, { { "GROUP", "Group" }, { "CLASS", "Class" }, { "ASSIGNEDROLE", "Role" }, { "NONE", "None" } }, "group.groupBy", function() return scope == "raid" end)
-    InputRow(p, "Groups shown", RX, y(3), COLW, "group.groupFilter", function() return scope == "raid" end)
-    SwitchRow(p, "Only in raids of 6+", RX, y(4), COLW, "group.raidOnly", function() return scope == "raid" end)
-    Hint(p, "Turn it off to use the raid frames in a party of 5 too: they take the place of the party frames. \"Groups shown\" is a list like 1,2,3,4,5.", RX, y(5) + 4, COLW, function() return scope == "raid" end)
-    Hint(p, "Party frames hide in raids of 6+; raid frames take over. To use the raid frames in a party too: Raid card, Group tab, turn off \"Only in raids of 6+\".", RX, y(3) + 4, COLW, function() return scope == "party" end)
+    Hint(p, "How many players the party frames are used for, and when the raid frames take over: Raid card, Group tab.", RX, y(3) + 4, COLW, function() return scope == "party" end)
     Hint(p, "Boss frames appear during encounters. Use Test to see them.", RX, 0, COLW, function() return scope == "boss" end)
+
+    -- raid card (0.18.0): the display used for each group size, then the settings of the chosen one (Spawn.lua)
+    local shown = ns.EditedDisplay
+    local ranges = {}
+    OnRefresh(function() if isRaid() then ranges = ns.DisplayRanges() end end)
+    local function D(field) return function() return "@" .. shown() .. ":group." .. field end end
+    local isTier = function() return isRaid() and ns.IS_TIER[shown()] or false end
+    local COLS = { 0, 200, 330, 460, 590, 720 }
+    Caption(p, "Display by group size", LX, 0, isRaid)
+    for i, t in ipairs({ "Display", "From (players)", "Width", "Height", "Spacing", "Used for" }) do Hint(p, t, LX + COLS[i], y(1) + 6, 120, isRaid) end
+    local FIELDS = {
+        { lo = 1, hi = 40, get = ns.DisplayFrom, set = ns.SetDisplayFrom },
+        { lo = 20, hi = 500, get = function(k) return ns.Unit(k).width end, set = function(k, v) ns.Unit(k).width = v end },
+        { lo = 8, hi = 120, get = function(k) return ns.Unit(k).height end, set = function(k, v) ns.Unit(k).height = v end },
+        { lo = 0, hi = 60, get = function(k) return ns.Unit(k).group.spacing end, set = function(k, v) ns.Unit(k).group.spacing = v end },
+    }
+    for i, k in ipairs(ns.DISPLAYS) do
+        local r = CreateFrame("Button", nil, p)
+        r:SetPoint("TOPLEFT", LX - 8, y(1) - 14 - (i - 1) * 36)
+        r:SetSize(COLW * 2 + 56, 34)
+        local bg = Fill(r, { 1, 1, 1, 0 }); bg:SetAllPoints()
+        local bar = Fill(r, C.accent, "ARTWORK"); bar:SetPoint("TOPLEFT"); bar:SetSize(2, 34)
+        local function changed() Apply(k); frame:Refresh() end
+        local sw = Switch(r, function() return ns.Unit(k).enable end, function(v) ns.Unit(k).enable = v; changed() end)
+        sw:SetPoint("LEFT", 8, 0)
+        local name = Text(r, 14, C.text); name:SetPoint("LEFT", 54, 0); name:SetText(ns.UNIT_LABEL[k])
+        local use = Text(r, 13, C.dim); use:SetPoint("LEFT", 8 + COLS[6], 0)
+        for j, o in ipairs(FIELDS) do
+            local x = 8 + COLS[j + 1]
+            local function set(v)
+                if not v then frame:Refresh(); return end
+                o.set(k, math.max(o.lo, math.min(o.hi, math.floor(v + 0.5)))); changed()
+            end
+            local eb = InputBox(r, 56, 24); eb:SetJustifyH("CENTER"); eb:SetPoint("LEFT", x + 16, 0)
+            eb:SetScript("OnEnterPressed", function(self) local v = tonumber(self:GetText()); self:ClearFocus(); set(v) end)
+            eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); frame:Refresh() end)
+            OnRefresh(function() if isRaid() and not eb:HasFocus() then eb:SetText(tostring(o.get(k))); eb:SetCursorPosition(0) end end)
+            for _, d in ipairs({ { "-", -1, x - 4 }, { "+", 1, x + 74 } }) do
+                local b = CreateFrame("Button", nil, r); b:SetSize(18, 24); b:SetPoint("LEFT", d[3], 0)
+                local t = Text(b, 16, C.dim); t:SetPoint("CENTER"); t:SetText(d[1])
+                b:SetScript("OnEnter", function() t:SetTextColor(unpack(C.accent)) end)
+                b:SetScript("OnLeave", function() t:SetTextColor(unpack(C.dim)) end)
+                b:SetScript("OnClick", function() set(o.get(k) + d[2] * (IsShiftKeyDown() and 10 or 1)) end)
+            end
+        end
+        r:SetScript("OnClick", function() ns.EditDisplay(k); frame:Refresh() end)
+        OnRefresh(function()
+            r:SetShown(isRaid())
+            if not isRaid() then return end
+            local on, u = shown() == k, ranges[k]
+            bg:SetVertexColor(on and C.accent[1] or 1, on and C.accent[2] or 1, on and C.accent[3] or 1, on and 0.12 or (i % 2 == 0 and 0 or 0.025))
+            bar:SetShown(on)
+            name:SetTextColor(unpack(on and C.accent or C.text))
+            use:SetText(not ns.Unit(k).enable and "off" or not u and "never"
+                or u[1] == u[2] and (u[1] .. (u[1] == 1 and " player" or " players")) or (u[1] .. " to " .. u[2] .. " players"))
+        end)
+    end
+    Hint(p, "The game picks the display with the highest \"From\" your group reaches, in combat too. Click a row to edit it below. Texts, auras and colours are shared by the three raid displays.", LX, y(6) + 4, COLW * 2 + 40, isRaid)
+    local cl = Caption(p, "Layout", LX, y(7) - 2, isRaid)
+    local cc = Caption(p, "Content", RX, y(7) - 2, isRaid)
+    OnRefresh(function()
+        local n = ns.UNIT_LABEL[shown()]
+        cl:SetText((n .. ": layout"):upper()); cc:SetText((n .. ": content"):upper())
+    end)
+    SegRow(p, "Grow", LX, y(8), COLW, GROW, D("growth"), isRaid)
+    SegRow(p, "Groups grow", LX, y(9), COLW, GROW, D("groupGrowth"), isTier)
+    SliderRow(p, "Group spacing", LX, y(10), COLW, D("groupSpacing"), { lo = 0, hi = 60, step = 1, parse = zeroPlus }, isTier)
+    SliderRow(p, "Units per group", LX, y(11), COLW, D("unitsPerGroup"), { lo = 1, hi = 40, step = 1, parse = positive }, isTier)
+    SliderRow(p, "Number of groups", LX, y(12), COLW, D("numGroups"), { lo = 1, hi = 8, step = 1, parse = positive }, isTier)
+    SwitchRow(p, "Include myself", RX, y(8), COLW, D("showPlayer"), isRaid)
+    SegRow(p, "Sort by", RX, y(9), COLW, { { "GROUP", "Group" }, { "CLASS", "Class" }, { "ASSIGNEDROLE", "Role" }, { "NONE", "None" } }, D("groupBy"), isTier)
+    InputRow(p, "Groups shown", RX, y(10), COLW, D("groupFilter"), isTier)
+    local own = Row(p, RX, y(11), COLW, 24, isTier)
+    Label(own, "Own place (drag it with Unlock)")
+    Switch(own, function() return ns.TierOwnPlace(shown()) end, function(v)
+        if ns.IS_TIER[shown()] then ns.SetTierOwnPlace(shown(), v); frame:Refresh() end
+    end):SetPoint("RIGHT", 0, 0)
+    local acts = Row(p, RX, y(12), COLW, 28, isTier)
+    local bs = Button(acts, "Suggested sizes", 130, false, function() ns.SuggestTierSizes(); Apply("raid"); frame:Refresh() end)
+    bs:SetPoint("LEFT", 0, 0)
+    local bc = Button(acts, "Copy layout to the other raids", 210, false, function() ns.CopyTierLayout(shown()); Apply("raid"); frame:Refresh() end)
+    bc:SetPoint("LEFT", bs, "RIGHT", 8, 0)
 
     -- ---------------- Combo points (player and target cards: both edit the player's combo points)
     -- Four views keep the page light: Look (sizes, style options), Colours (every part), Animation, Placement.

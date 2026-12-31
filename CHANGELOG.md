@@ -4,7 +4,8 @@
 - **Incoming heals and shields**: shown in the health bar, after the health: your heals, the heals of others, then shields. A bright line at the end of the bar means the shield is larger than the missing health. Bars tab of each frame: turn them off or change their colours.
 - **Threat number** (off by default): your threat on the target, the focus or a boss, in %, coloured like the game's threat warning. Indicators tab, "Show my threat in %". In a text of your own: [fuf:threat].
 - **Threat glow on an enemy**: "Glow when you have threat" now follows your threat on that enemy, in a group or with a pet.
-- **Raid frames in a party**: with "Only in raids of 6+" off (Raid card, Group tab), the raid frames also show a party of 5, in place of the party frames. Before, a party showed no raid frames at all.
+- **A display for each group size**: Party, Raid 10, Raid 20 and Raid 40, each with the number of players it starts from, its own size, spacing and layout, and its own place if you want one. The frames change by themselves when the group grows, in combat too. Raid card, Group tab. Nothing changes until you edit it; "Suggested sizes" gives larger frames to 10 players and smaller ones to 40.
+- **Raid frames in a party**: set "From" to 2 on Raid 10 and turn Party off. This replaces "Only in raids of 6+"; if you had turned that off, your raid frames start from 2 players.
 - **Shaman totems**: with buffs set to "mine", totem buffs are found by their spell, so they should no longer vanish when a totem is replaced. The same totem buff from another shaman of the group shows too.
 - **Castbar in class colour**: works on the target and the focus too.
 - **Power bar**: energy and mana move smoothly on the single frames.

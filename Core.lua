@@ -236,7 +236,7 @@ local OVERRIDES = {
         debuffs = { enable = true, size = 24, side = "RIGHT", growthX = "RIGHT", growthY = "DOWN", x = 4, y = 0, filter = "all" },
         range = { enable = true },
         role = { enable = true },
-        group = { growth = "DOWN", spacing = 26, showPlayer = true, showSolo = false },
+        group = { growth = "DOWN", spacing = 26, showPlayer = true, showSolo = false, from = 2 },
         missing = missing(20, 2, 2, 6),
     },
     raid = {
@@ -253,7 +253,7 @@ local OVERRIDES = {
         role = { enable = true, size = 12 },
         range = { enable = true },
         group = { growth = "DOWN", spacing = 3, groupSpacing = 6, groupGrowth = "RIGHT", unitsPerGroup = 5, numGroups = 8,
-                  groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },
+                  groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },   -- raidOnly: read once by PrepareProfile (0.18.0: tiers)
         missing = missing(20, 1, 2, 2),
     },
     boss = {
@@ -309,6 +309,7 @@ function ns.UnitDefaults(unit)
     merge(d, OVERRIDES[unit] or {})
     MigrateAuraFilter(d.buffs)
     MigrateAuraFilter(d.debuffs)
+    if unit == "raid" then d.tiers = ns.TierDefaults() end
     return d
 end
 
@@ -320,7 +321,7 @@ end
 -- }
 local db, prof, charKey
 function ns.GetDB() return prof and db end
-function ns.Unit(unit) return prof and prof.units[unit] end
+function ns.Unit(unit) return prof and (prof.units[unit] or (ns.TierCfg and ns.TierCfg[unit])) end   -- raid10, raid20, raid40: Spawn.lua
 function ns.Global() return prof and prof.global end
 
 local function PrepareProfile(pr)
@@ -329,6 +330,11 @@ local function PrepareProfile(pr)
         local old = pr.units[u]
         local had = old and old.debuffs and old.debuffs.filter
         local hadB = old and old.buffs and old.buffs.filter
+        -- 0.18.0: Party / Raid 10 / Raid 20 / Raid 40 (Spawn.lua). "Only in raids of 6+" turned off = raid frames from 2 players
+        if u == "raid" then
+            old = old or {}
+            old.tiers = fill(old.tiers or {}, ns.TierDefaults(old.group and old.group.raidOnly == false and 2 or 6))
+        end
         pr.units[u] = fill(old or {}, ns.UnitDefaults(u))
         if had then pr.units[u].debuffs.filter = had end
         if hadB then pr.units[u].buffs.filter = hadB end
@@ -493,7 +499,7 @@ end
 
 -- Copy the look of one unit onto another: colours, textures, fonts, sizes, borders, formats...
 -- Never the placement: where the frame is, where its texts, auras, castbar, portrait and bars sit.
-local KEEP = { pos = true, enable = true, group = true }
+local KEEP = { pos = true, enable = true, group = true, tiers = true }
 local PLACEMENT = {
     pos = true, point = true, x = true, y = true, side = true, anchor = true, attach = true,
     growthX = true, growthY = true, anchorTo = true, onScreen = true, screen = true, where = true,
@@ -541,7 +547,7 @@ ns.TAB_KEYS = {
                "castbar.onScreen", "castbar.screen" },
     indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "pvp", "classif", "petXP", "threat", "threatText", "range" },
     happiness = { "happiness" },
-    group = { "group" },
+    group = { "group", "tiers" },
 }
 function ns.ResetTab(unit, tab)
     local d = ns.UnitDefaults(unit)

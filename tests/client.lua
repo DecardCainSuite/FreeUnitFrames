@@ -288,7 +288,7 @@ function NewContainer(name, parent)
     function M.SetUnit(_, t) assert(type(t) == "string"); ct._unit = t end
     function M.GetUnit() return ct._unit end
     function M.SetFlowLayoutAnchorPoint(_, p) ct._anchor = p end
-    function M.SetFlowLayoutGrowthDirection(_, h, v) assert(h and v); ct._h, ct._v = h, v end
+    function M.SetFlowLayoutGrowthDirection(_, h, v) assert(h and v); ct._growH, ct._growV = h, v end
     function M.SetFlowLayoutPadding() end
     function M.SetFlowLayoutMaximumLineSize(_, s) ct._line = s end
     function M.AddAuraGroup(_, key, filter, o)
@@ -323,7 +323,7 @@ function NewContainer(name, parent)
         if not x or not ct._on or not ct._shown then return end
         table.sort(groups, function(a, b) local i, j = a.layout.layoutIndex or a.n, b.layout.layoutIndex or b.n; if i ~= j then return i < j end return a.n < b.n end)
         local px, py, line, lead = 0, 0, 0, false
-        local sx, sy = ct._h == "L" and -1 or 1, ct._v == "U" and 1 or -1
+        local sx, sy = ct._growH == "L" and -1 or 1, ct._growV == "U" and 1 or -1
         for _, g in ipairs(groups) do
             local list = {}
             for i, a in ipairs(x.auras or {}) do

@@ -164,6 +164,7 @@ local function FreeUILook()
         group = { growth = "RIGHT", spacing = 1, groupGrowth = "DOWN", groupSpacing = 1, unitsPerGroup = 5, numGroups = 8,
                   groupBy = "GROUP", groupFilter = "1,2,3,4,5,6,7,8", showPlayer = true, raidOnly = true },
     }))
+    ns.Unit("raid").tiers = ns.TierDefaults()   -- 0.18.0: one size for every raid, as this layout is made
     ns.SetLook("boss", base({
         width = 220, height = 53, pos = { "BOTTOMRIGHT", -1369, 468 },
         power = power(nil),

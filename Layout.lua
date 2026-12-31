@@ -1071,7 +1071,7 @@ local function ApplyClassBuffs(frame, cfg)
 end
 function ns.RefreshClassBuffs()
     for frame in pairs(classFrames) do
-        local cfg = ns.Unit(frame.fufKey)
+        local cfg = ns.FrameCfg(frame)
         if cfg and not frame.fufIsPreview then
             if frame.fufKey == "player" then UpdateClassRow(frame, cfg.classBuffs) end
             UpdateMissing(frame, cfg.missing)
@@ -1860,7 +1860,7 @@ local function Style(frame, unit)
     end)
 
     local key = frame.fufKey or (unit and unit:gsub("%d+$", ""):gsub("^party.*", "party"):gsub("^raid.*", "raid"):gsub("^boss.*", "boss"))
-    if frame:GetParent() and frame:GetParent().fufKey then key = frame:GetParent().fufKey end
+    if frame:GetParent() and frame:GetParent().fufKey then key = frame:GetParent().fufKey; frame.fufTier = frame:GetParent().fufTier end
     frame.fufKey = key
 
     frame.colors = setmetatable({ health = oUF:CreateColor(0.2, 0.2, 0.2) }, { __index = oUF.colors })
@@ -2032,7 +2032,7 @@ end
 -- modelX/modelY move the camera view, rotation turns the model (degrees).
 function ns.ApplyModel(model)
     local frame = model.__owner or model:GetParent():GetParent()
-    local cfg = frame and frame.fufKey and ns.Unit(frame.fufKey)
+    local cfg = frame and frame.fufKey and ns.FrameCfg(frame)
     if not cfg then return end
     local p = cfg.portrait
     if model.state == false then return end -- question mark model: leave it alone
@@ -2209,7 +2209,7 @@ function ns.HideNativeCastbar(hide)
 end
 function ns.ApplyFrame(frame)
     local key = frame.fufKey
-    local cfg = ns.Unit(key)
+    local cfg = ns.FrameCfg(frame)       -- a raid frame follows its display (Raid 10, 20 or 40)
     local g = ns.Global()
     if not cfg then return end
     if key == "player" and frame ~= ns.previewFrame then

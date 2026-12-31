@@ -1,6 +1,198 @@
 -- FreeUnitFrames - spawning, positions, movers, test mode
 
 local ADDON, ns = ...
+
+-- ------------------------------------------------------------ which group display for how many players (0.18.0)
+-- Four displays: Party, Raid 10, Raid 20, Raid 40. Each one has the number of players it starts from; the one with the
+-- highest number the group reaches is shown. The three raid displays share the look of the Raid card (texts, auras,
+-- colours...). Each can have its own size, spacing, layout and place: what it does not have, it takes from the card.
+--   units.raid.tiers = { raid10 = { enable, from, width, height, pos, group = { spacing, growth... } }, raid20, raid40 }
+-- Displays that follow each other with the same settings are one and the same header (below): somebody who changes
+-- nothing keeps the single raid header there was before.
+do
+ns.TIERS = { "raid10", "raid20", "raid40" }
+ns.IS_TIER = { raid10 = true, raid20 = true, raid40 = true }
+ns.UNIT_LABEL.raid10, ns.UNIT_LABEL.raid20, ns.UNIT_LABEL.raid40 = "Raid 10", "Raid 20", "Raid 40"
+
+function ns.TierDefaults(first)
+    return { raid10 = { enable = true, from = first or 6, group = {} }, raid20 = { enable = true, from = 11, group = {} },
+             raid40 = { enable = true, from = 21, group = {} } }
+end
+
+-- ------------------------------------------------------------ settings of one display
+-- Read and written like the settings of a unit. A value equal to the card's is not kept: it follows the card.
+local function Raw(tier)
+    local raid = ns.Unit("raid")
+    local t = raid and raid.tiers and raid.tiers[tier]
+    return t, raid
+end
+local OWN = { from = true, pos = true }
+ns.TierCfg = {}
+for _, tier in ipairs(ns.TIERS) do
+    local group = setmetatable({}, {
+        __index = function(_, k)
+            local t, raid = Raw(tier)
+            if not t then return end
+            local v = t.group and t.group[k]
+            if v == nil then v = raid.group[k] end
+            return v
+        end,
+        __newindex = function(_, k, v)
+            local t, raid = Raw(tier)
+            if not t then return end
+            t.group = t.group or {}
+            if v == raid.group[k] then v = nil end
+            t.group[k] = v
+        end,
+    })
+    ns.TierCfg[tier] = setmetatable({}, {
+        __index = function(_, k)
+            local t, raid = Raw(tier)
+            if not t then return end
+            if k == "group" then return group end
+            if k == "enable" then return (raid.enable and t.enable) and true or false end
+            if k == "attachTo" or k == "attachPos" then return nil end      -- its own place is on the screen
+            local v = t[k]
+            if v == nil then v = raid[k] end
+            return v
+        end,
+        __newindex = function(_, k, v)
+            local t, raid = Raw(tier)
+            if not t or k == "group" then return end
+            if k == "enable" then
+                if v and not raid.enable then       -- the card was off: only this display comes back
+                    raid.enable = true
+                    for _, o in ipairs(ns.TIERS) do raid.tiers[o].enable = false end
+                end
+            elseif not OWN[k] and v == raid[k] then v = nil end
+            t[k] = v
+        end,
+    })
+end
+function ns.TierOwnPlace(tier)
+    local t = Raw(tier)
+    return t and type(t.pos) == "table" or false
+end
+-- the settings a real frame follows
+function ns.FrameCfg(frame)
+    return frame.fufTier and ns.TierCfg[frame.fufTier] or ns.Unit(frame.fufKey)
+end
+
+-- ------------------------------------------------------------ number of players a display starts from
+function ns.DisplayFrom(key)
+    if key == "party" then
+        local g = ns.Unit("party").group
+        return g.showSolo and 1 or math.max(2, tonumber(g.from) or 2)
+    end
+    local t = Raw(key)
+    return t and tonumber(t.from) or 40
+end
+function ns.SetDisplayFrom(key, n)
+    n = math.max(1, math.min(40, math.floor((tonumber(n) or 1) + 0.5)))
+    if key == "party" then
+        local g = ns.Unit("party").group
+        g.showSolo = n == 1
+        g.from = math.max(2, n)
+    else
+        ns.TierCfg[key].from = n
+    end
+end
+
+-- ------------------------------------------------------------ who shows what
+local DISPLAYS = { "party", "raid10", "raid20", "raid40" }
+ns.DISPLAYS = DISPLAYS
+local SAME = { "width", "height" }
+local SAME_GROUP = { "growth", "spacing", "groupGrowth", "groupSpacing", "unitsPerGroup", "numGroups", "groupBy", "groupFilter", "showPlayer" }
+local function Same(a, b)
+    if ns.TierOwnPlace(a) or ns.TierOwnPlace(b) then return false end
+    local x, y = ns.TierCfg[a], ns.TierCfg[b]
+    for _, k in ipairs(SAME) do if x[k] ~= y[k] then return false end end
+    for _, k in ipairs(SAME_GROUP) do if x.group[k] ~= y.group[k] then return false end end
+    return true
+end
+
+-- { [display] = { first, last } } in players; a display that is never shown is not in it
+function ns.DisplayRanges()
+    local on, out = {}, {}
+    for _, k in ipairs(DISPLAYS) do
+        if k == "party" then on[k] = ns.Unit("party").enable else local t = Raw(k); on[k] = t and t.enable end
+    end
+    for p = 1, 40 do
+        local best, from
+        for _, k in ipairs(DISPLAYS) do
+            local f = on[k] and ns.DisplayFrom(k)
+            if f and p >= f and (not from or f >= from) then best, from = k, f end
+        end
+        if best then
+            local r = out[best]
+            if r then r[2] = p else out[best] = { p, p } end
+        end
+    end
+    return out
+end
+
+-- The raid headers needed: { [display] = { first, last } } where a display also stands for those after it that look the
+-- same. Second value: { [display] = the one that stands for it }.
+function ns.TierLeads(ranges)
+    ranges = ranges or ns.DisplayRanges()
+    local list, leads, of = {}, {}, {}
+    for _, k in ipairs(ns.TIERS) do if ranges[k] then list[#list + 1] = k end end
+    table.sort(list, function(a, b) return ranges[a][1] < ranges[b][1] end)
+    local prev
+    for _, k in ipairs(list) do
+        local r = ranges[k]
+        if prev and leads[prev][2] + 1 == r[1] and Same(prev, k) then
+            leads[prev][2] = r[2]
+        else
+            prev = k
+            leads[k] = { r[1], r[2] }
+        end
+        of[k] = prev
+    end
+    return leads, of
+end
+
+-- Macro condition true from n players on. raidN / partyN follow the roster at once, in combat too. partyN is the N-th
+-- other member of my group of five: it is there only with N + 1 players or more, in a raid as well.
+local function AtLeast(n)
+    if n <= 2 then return "[@party1,exists][@raid1,exists][group]" end
+    if n <= 5 then return ("[@party%d,exists][@raid%d,exists]"):format(n - 1, n) end
+    return ("[@raid%d,exists]"):format(n)
+end
+function ns.RangeCondition(r)
+    if not r then return "hide" end
+    local s = r[2] < 40 and AtLeast(r[2] + 1) .. " hide; " or ""
+    return s .. (r[1] <= 1 and "show" or AtLeast(r[1]) .. " show; hide")
+end
+
+-- ------------------------------------------------------------ the display chosen in the options (test mode shows it)
+local edited = "raid20"
+function ns.EditedDisplay() return edited end
+function ns.EditDisplay(key)
+    edited = key
+    if ns.IsTestMode and ns.IsTestMode() then ns.UpdateUnit("raid") end
+end
+
+-- the layout and content of one raid display given to the two others (not the sizes, spacing or places)
+function ns.CopyTierLayout(from)
+    for _, tier in ipairs(ns.TIERS) do
+        if tier ~= from then
+            for _, k in ipairs(SAME_GROUP) do
+                if k ~= "spacing" then ns.TierCfg[tier].group[k] = ns.TierCfg[from].group[k] end
+            end
+        end
+    end
+end
+
+-- "Suggested sizes": larger frames for ten players, smaller ones for forty, from the size of the card
+function ns.SuggestTierSizes()
+    local raid = ns.Unit("raid")
+    for tier, f in pairs({ raid10 = { 1.39, 1.12 }, raid20 = { 1, 1 }, raid40 = { 0.89, 0.72 } }) do
+        ns.TierCfg[tier].width = math.floor(raid.width * f[1] + 0.5)
+        ns.TierCfg[tier].height = math.floor(raid.height * f[2] + 0.5)
+    end
+end
+end
 local oUF = ns.oUF
 
 local frames = {}    -- key -> { frame, ... }   (every styled frame)
@@ -124,6 +316,7 @@ function ns.AttachChoices(key)
     return out
 end
 
+local Columns        -- below: the groups a raid display is made of
 -- size of the holder = size of what it holds (headers: estimated)
 local function HolderSize(key)
     local cfg = ns.Unit(key)
@@ -132,8 +325,8 @@ local function HolderSize(key)
     if key == "party" or key == "boss" then
         local n = (key == "party") and 5 or 5
         if g.growth == "UP" or g.growth == "DOWN" then h = n * h + (n - 1) * g.spacing else w = n * w + (n - 1) * g.spacing end
-    elseif key == "raid" then
-        local per, groups = g.unitsPerGroup, g.numGroups
+    elseif key == "raid" or ns.IS_TIER[key] then
+        local per, groups = g.unitsPerGroup, ns.IS_TIER[key] and Columns(key) or g.numGroups
         if g.growth == "UP" or g.growth == "DOWN" then
             h = per * h + (per - 1) * g.spacing
             w = groups * w + (groups - 1) * g.groupSpacing
@@ -167,27 +360,43 @@ local function ConfigFunc(cfg)
     ]], cfg.width, cfg.height)
 end
 
--- 0.18.0: raid frames with "Only in raids of 6+" off: they show a party of 5 too, in place of the party frames
-local function RaidShowsParty()
-    local r = ns.Unit("raid")
-    return (r and r.enable and r.group and not r.group.raidOnly) and true or false
+-- 0.18.0: each display (party, raid10, raid20, raid40) is shown for a range of players (DisplayRanges, above). A raid display that
+-- looks the same as the one before it has no header of its own.
+local ranges, leads, leadOf = {}, {}, {}
+local function ReadRanges()
+    ranges = ns.DisplayRanges()
+    leads, leadOf = ns.TierLeads(ranges)
 end
-ns.RaidShowsParty = RaidShowsParty
+local function RangeOf(key) if key == "party" then return ranges.party end return leads[key] end
+-- what the headers depend on, besides their own settings
+local function RangeText(key)
+    local r = RangeOf(key)
+    return r and ns.Unit(key).enable and r[1] .. "-" .. r[2] or "-"
+end
+-- Columns a header may fill: no more than its display needs. A roster change reaches the header before the state driver
+-- hides it; without this limit it would make one frame too many in a fight, which oUF cannot finish.
+function Columns(key)
+    local r = RangeOf(key)
+    if key == "party" then return math.ceil(math.max(5, r and r[2] or 5) / 5) end
+    local g = ns.Unit(key).group
+    local per, n = math.max(1, tonumber(g.unitsPerGroup) or 5), tonumber(g.numGroups) or 8
+    return r and math.min(n, math.ceil(math.max(5, r[2]) / per)) or n
+end
+-- test mode shows one raid display: the one chosen in the options, else the largest one
+local function TestTier()
+    local t = leadOf[ns.EditedDisplay()]
+    if t then return t end
+    for _, k in ipairs(ns.TIERS) do if leads[k] and (not t or leads[k][2] > leads[t][2]) then t = k end end
+    return t
+end
 
 local function HeaderVisibility(key)
-    local cfg = ns.Unit(key)
-    if not cfg.enable then return "custom hide" end
-    if testMode then return "custom show" end
+    if not ns.Unit(key).enable then return "hide" end
+    if testMode then return (key == "party" or key == TestTier()) and "show" or "hide" end
     -- 05/12 (EllesmereUI's finding): the [group] condition keeps the state it had before combat until combat
     -- ends, so a group joined mid-fight still reads as solo; unit tokens (party1, raid1) follow the roster at
     -- once. [group] stays OR'd in for a group with no other member.
-    if key == "party" and RaidShowsParty() then
-        return cfg.group.showSolo and "custom [@raid1,exists][@party1,exists][group] hide; show" or "custom hide"
-    elseif key == "party" then
-        return cfg.group.showSolo and "custom [@raid6,exists] hide; show" or "custom [@raid6,exists] hide; [@party1,exists][@raid1,exists][group] show; hide"
-    elseif key == "raid" then
-        return cfg.group.raidOnly and "custom [@raid6,exists] show; hide" or "custom [@raid1,exists][@party1,exists][group] show; hide"
-    end
+    return ns.RangeCondition(RangeOf(key))
 end
 
 -- 0.15.1: the header is HIDDEN while its attributes are written, and the caller shows it again. A visible header places
@@ -213,13 +422,20 @@ local function ApplyHeaderAttributes(header, key)
     header:SetAttribute("xOffset", gr.x * g.spacing)
     header:SetAttribute("yOffset", gr.y * g.spacing)
     header:SetAttribute("showPlayer", g.showPlayer and true or false)
-    if key == "raid" then
+    if key == "party" then
+        -- the party display used for more than 5 players: columns of 5, and raid members too
+        local wide = ranges.party and ranges.party[2] > 5
+        header:SetAttribute("unitsPerColumn", wide and 5 or nil)
+        header:SetAttribute("maxColumns", wide and Columns("party") or nil)
+        header:SetAttribute("columnSpacing", wide and g.spacing or nil)
+        header:SetAttribute("columnAnchorPoint", wide and ((g.growth == "UP" or g.growth == "DOWN") and "LEFT" or "TOP") or nil)
+    else
         header:SetAttribute("groupFilter", g.groupFilter)
         header:SetAttribute("groupBy", g.groupBy ~= "NONE" and g.groupBy or nil)
         header:SetAttribute("groupingOrder", g.groupBy == "CLASS"
             and "WARRIOR,PALADIN,ROGUE,HUNTER,SHAMAN,DRUID,PRIEST,MAGE,WARLOCK,DEATHKNIGHT,MONK,DEMONHUNTER,EVOKER"
             or (g.groupBy == "ASSIGNEDROLE" and "TANK,HEALER,DAMAGER,NONE" or "1,2,3,4,5,6,7,8"))
-        header:SetAttribute("maxColumns", g.numGroups)
+        header:SetAttribute("maxColumns", Columns(key))
         header:SetAttribute("unitsPerColumn", g.unitsPerGroup)
         header:SetAttribute("columnSpacing", g.groupSpacing)
         header:SetAttribute("columnAnchorPoint", COLUMN_ANCHOR[g.groupGrowth] or "LEFT")
@@ -232,18 +448,24 @@ local function ApplyHeaderAttributes(header, key)
     end
 end
 
+-- places a header needs: never more than the players its display is shown for
+local function HeaderSlots(key)
+    return math.min(40, Columns(key) * (key == "party" and 5 or tonumber(ns.Unit(key).group.unitsPerGroup) or 5))
+end
+
 local function TestAttributes(header, key)
     if testMode then
-        local n = (key == "raid") and math.min(40, ns.Unit(key).group.unitsPerGroup * ns.Unit(key).group.numGroups) or 5
+        local n = key == "party" and 5 or HeaderSlots(key)
         header:SetAttribute("startingIndex", -(n - 1))
         header:SetAttribute("showSolo", true)
         header:SetAttribute("showParty", true)
         header:SetAttribute("showRaid", true)
     else
+        local r = RangeOf(key)
         header:SetAttribute("startingIndex", 1)
-        header:SetAttribute("showSolo", key == "party" and ns.Unit(key).group.showSolo or false)
-        header:SetAttribute("showParty", key == "party" or RaidShowsParty())
-        header:SetAttribute("showRaid", key == "raid")
+        header:SetAttribute("showSolo", r and r[1] <= 1 or false)
+        header:SetAttribute("showParty", key == "party" or (r and r[1] <= 5) or false)
+        header:SetAttribute("showRaid", key ~= "party" or (r and r[2] > 5) or false)
     end
 end
 
@@ -251,14 +473,6 @@ end
 -- oUF cannot finish setting the frame up (protected calls are refused) and the group stays hidden until combat
 -- ends. So every child is made out of combat ahead of time: the header briefly shows all its slots (same trick
 -- as test mode), then TestAttributes / SetVisibility give it back its normal rules in the same update.
-local function HeaderSlots(key)
-    if key == "raid" then
-        local g = ns.Unit(key).group
-        return math.min(40, (tonumber(g.unitsPerGroup) or 5) * (tonumber(g.numGroups) or 8))
-    end
-    return 5
-end
-
 -- 05/12: as ElvUI and EllesmereUI do it, the group header itself is never hidden by a visibility driver: it sits
 -- in a secure container (one per group key) and only that container is shown and hidden by the state driver. The
 -- game's header skips roster updates while it is not visible; kept shown inside its container, it re-reads the
@@ -267,7 +481,7 @@ local containers = {}
 local function Container(key)
     local c = containers[key]
     if not c then
-        c = CreateFrame("Frame", "FreeUnitFrames_" .. key .. "Group", UIParent, "SecureHandlerStateTemplate")
+        c = CreateFrame("Frame", "FreeUnitFrames_" .. (key == "raid10" and "raid" or key) .. "Group", UIParent, "SecureHandlerStateTemplate")
         c:SetAllPoints(UIParent)
         containers[key] = c
     end
@@ -293,13 +507,15 @@ local function SpawnHeader(key)
     local cfg = ns.Unit(key)
     local attrs = {
         ["oUF-initialConfigFunction"] = ConfigFunc(cfg),
-        showParty = key == "party" or RaidShowsParty(),
-        showRaid = key == "raid",
+        showParty = key == "party",       -- the rest: TestAttributes
+        showRaid = key ~= "party",
         showPlayer = cfg.group.showPlayer,
-        showSolo = (key == "party") and cfg.group.showSolo or false,
+        showSolo = false,
     }
-    local header = oUF:SpawnHeader("FreeUnitFrames_" .. key, nil, attrs)
-    header.fufKey = key
+    -- the first raid display keeps the name the raid header always had
+    local header = oUF:SpawnHeader("FreeUnitFrames_" .. (key == "raid10" and "raid" or key), nil, attrs)
+    header.fufKey = key == "party" and key or "raid"
+    header.fufTier = key ~= "party" and key or nil
     header:Hide()   -- before it joins its visible container: no member is placed until the layout is set
     header:SetParent(Container(key))
     ApplyHeaderAttributes(header, key)
@@ -362,6 +578,10 @@ function ns.HideNativeRaid()
     if not f or (f.IsForbidden and f:IsForbidden()) then return end
     local g, cfg = ns.Global(), ns.Unit("raid")
     local hide = (cfg and cfg.enable and g and g.hideBlizzard ~= false) and true or false
+    if hide then      -- 0.18.0: every display off: nothing of ours to show for a raid, the game's frames stay
+        local r = ns.DisplayRanges()
+        hide = (r.raid10 or r.raid20 or r.raid40 or (r.party and r.party[2] > 5)) and true or false
+    end
     if not hide and not nativeWant and not nativeParent then return end   -- never touched
     nativeWant = hide
     f:SetAlpha(hide and 0 or 1)
@@ -411,14 +631,17 @@ local function PositionObject(key)
     local w, hh = HolderSize(key)
     local s = ns.UnitScale(key)
     h:SetSize(w * s, hh * s)
+    if ns.IS_TIER[key] then return end
     if key == "boss" then
         for _, f in ipairs(obj) do f:SetScale(s) end
-    else
+    elseif key ~= "raid" then
         obj:SetScale(s)
     end
     if key == "boss" then
         PlaceBoss(obj, cfg)
-    elseif key == "party" or key == "raid" then
+    elseif key == "raid" then
+        -- the raid displays: PositionTier
+    elseif key == "party" then
         obj:ClearAllPoints()
         obj:SetPoint(CornerFor(cfg.group.growth, cfg.group.groupGrowth), h, CornerFor(cfg.group.growth, cfg.group.groupGrowth), 0, 0)
     else
@@ -427,10 +650,46 @@ local function PositionObject(key)
     end
 end
 
+-- a raid display stands at the starting corner of the raid's place, or at its own place
+local function PositionTier(tier)
+    local obj, cfg = objects[tier], ns.Unit(tier)
+    local h = holders.raid
+    if ns.TierOwnPlace(tier) then
+        Holder(tier); PositionObject(tier)
+        h = holders[tier]
+    end
+    local corner = CornerFor(cfg.group.growth, cfg.group.groupGrowth)
+    obj:SetScale(ns.UnitScale(tier))
+    obj:ClearAllPoints()
+    obj:SetPoint(corner, h, corner, 0, 0)
+end
+
+-- gives a raid display its own place (where it is now), or puts it back at the raid's place
+function ns.SetTierOwnPlace(tier, on)
+    if InCombatLockdown() or ns.TierOwnPlace(tier) == (on and true or false) then return end
+    local pos
+    if on then
+        local l, b, w, hh = HolderRect("raid")
+        if not l then return end
+        local cfg, s = ns.Unit(tier), ns.UnitScale(tier)
+        local tw, th = HolderSize(tier)
+        local corner = CornerFor(cfg.group.growth, cfg.group.groupGrowth)
+        if corner:find("RIGHT") then l = l + w - tw * s end
+        if corner:find("TOP") then b = b + hh - th * s end
+        -- held by its starting corner: it stays there when the size or the number of groups changes
+        local sx, sy = UIParent:GetSize()
+        local x = corner:find("RIGHT") and l + tw * s - sx or l
+        local y = corner:find("TOP") and b + th * s - sy or b
+        pos = { corner, math.floor(x + 0.5), math.floor(y + 0.5) }
+    end
+    ns.Unit(tier).pos = pos
+    ns.UpdateUnit("raid")
+end
+
 -- shows or hides the container of a group from its rules (out of combat)
 local function DriveContainer(key)
     local c = Container(key)
-    local cond = HeaderVisibility(key):gsub("^custom ", "")
+    local cond = HeaderVisibility(key)
     if cond == "hide" then
         UnregisterStateDriver(c, "visibility"); c:Hide()
     else
@@ -438,27 +697,55 @@ local function DriveContainer(key)
     end
 end
 
+local function RefreshHeader(key)
+    local obj = objects[key]
+    ApplyHeaderAttributes(obj, key)
+    PrecreateChildren(obj, key)
+    TestAttributes(obj, key)
+    -- obj:SetVisibility(HeaderVisibility(key))   -- (before 05/12: driver on the header itself)
+    if obj.visibility then UnregisterAttributeDriver(obj, "state-visibility"); obj.visibility = nil end
+    obj:Show()
+    DriveContainer(key)
+    obj.fufRange = RangeText(key)
+end
+local function RefreshRaid()
+    for _, tier in ipairs(ns.TIERS) do
+        if leads[tier] and ns.Unit(tier).enable then
+            objects[tier] = objects[tier] or SpawnHeader(tier)
+            RefreshHeader(tier)
+            PositionTier(tier)
+        elseif objects[tier] then
+            DriveContainer(tier)
+            objects[tier].fufRange = RangeText(tier)
+        end
+    end
+end
+
 function ns.UpdateUnit(key)
+    if ns.IS_TIER[key] then key = "raid" end
     if not objects[key] then return end
     if key == "raid" then ns.Safe("game raid frames", ns.HideNativeRaid) end
     if InCombatLockdown() then ns.Queue(key); return end
     local cfg = ns.Unit(key)
     local obj = objects[key]
     if key == "party" or key == "raid" then
-        ApplyHeaderAttributes(obj, key)
-        PrecreateChildren(obj, key)
-        TestAttributes(obj, key)
-        -- obj:SetVisibility(HeaderVisibility(key))   -- (before 05/12: driver on the header itself)
-        if obj.visibility then UnregisterAttributeDriver(obj, "state-visibility"); obj.visibility = nil end
-        obj:Show()
-        DriveContainer(key)
-        if key == "raid" and objects.party then DriveContainer("party") end   -- the raid frames can take its place
+        ReadRanges()
+        if key == "party" then RefreshHeader("party") end
+        -- one display starts where the other stops: the other one follows
+        if key == "raid" and objects.party and objects.party.fufRange ~= RangeText("party") then RefreshHeader("party") end
+        if key == "party" and objects.raid then
+            for _, tier in ipairs(ns.TIERS) do
+                if RangeText(tier) ~= (objects[tier] and objects[tier].fufRange or "-") then key = "raid" end
+            end
+            if key == "raid" then PositionObject("party"); PositionObject("raid"); RefreshRaid(); key = "party" end
+        end
     elseif key == "boss" then
         for i, f in ipairs(obj) do SetSingleEnabled(f, cfg.enable, "boss" .. i) end
     else
         SetSingleEnabled(obj, cfg.enable, key)
     end
     PositionObject(key)
+    if key == "raid" then RefreshRaid() end
     for _, f in ipairs(frames[key] or {}) do ns.Safe("apply " .. key, ns.ApplyFrame, f) end
     -- combo points can sit on the target frame: follow its size
     if key == "target" then
@@ -477,8 +764,13 @@ function ns.SpawnAll()
         Holder(key)
         PlaceHolder(key)
         ns.Safe("spawn " .. key, function()
-            if key == "party" or key == "raid" then
-                objects[key] = SpawnHeader(key)
+            if key == "party" then
+                ReadRanges()
+                objects.party = SpawnHeader("party")
+            elseif key == "raid" then
+                ReadRanges()
+                objects.raid10 = SpawnHeader("raid10")
+                objects.raid = objects.raid10
             elseif key == "boss" then
                 objects[key] = SpawnBoss()
             else
@@ -663,7 +955,7 @@ local function Mover(key)
             GameTooltip:AddLine("Attached to " .. ns.UNIT_LABEL[to] .. ": it moves with it.", 0.6, 1, 0.6, true)
             GameTooltip:AddLine("Right-click: attach to another frame, or detach.", 0.8, 0.8, 0.85, true)
         else
-            GameTooltip:AddLine("Right-click: attach to another frame, so they move together.", 0.8, 0.8, 0.85, true)
+            if not ns.IS_TIER[key] then GameTooltip:AddLine("Right-click: attach to another frame, so they move together.", 0.8, 0.8, 0.85, true) end
         end
         GameTooltip:Show()
     end)
@@ -823,7 +1115,7 @@ local function AttachMenu()
 end
 
 function ns.ShowAttachMenu(key, owner)
-    if InCombatLockdown() then return end
+    if InCombatLockdown() or ns.IS_TIER[key] then return end   -- a raid display's own place is on the screen
     local mn = AttachMenu()
     local items = {}
     local cur = AttachTarget(key)
@@ -865,12 +1157,25 @@ end
 
 function ns.UpdateMover(key)
     local cfg = ns.Unit(key)
-    local m = (unlocked and cfg.enable and objects[key]) and Mover(key)
+    local show = unlocked and cfg.enable and objects[key]
+    if key == "raid" then
+        -- the raid's place, unless every display has its own; then one mover for each display that has its own
+        local shared
+        for _, tier in ipairs(ns.TIERS) do
+            if leads[tier] and not ns.TierOwnPlace(tier) then shared = true end
+            ns.UpdateMover(tier)
+        end
+        show = show and shared
+    elseif ns.IS_TIER[key] then
+        show = show and leads[key] and ns.TierOwnPlace(key)
+    end
+    local m = show and Mover(key)
     if m then
         local to = AttachTarget(key)
         m.sub:SetText(to and ("attached to " .. ns.UNIT_LABEL[to]) or "")
         m:Show()
     elseif movers[key] then movers[key]:Hide() end
+    if ns.IS_TIER[key] then return end
     UpdateBarMovers(key)
 end
 

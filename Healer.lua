@@ -101,7 +101,7 @@ end
 -- every party / raid frame (the headers' children)
 local function GroupFrames()
     local out = {}
-    for _, key in ipairs({ "party", "raid" }) do
+    for _, key in ipairs({ "party", "raid", "raid20", "raid40" }) do   -- one header per raid display (Spawn.lua)
         local hdr = _G["FreeUnitFrames_" .. key]
         if hdr then
             local i = 1

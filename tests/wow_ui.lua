@@ -145,6 +145,7 @@ function M:SetHeight(h) Touch(); self._h = h end
 function M:GetWidth() local r = Rect(self); return (r.r - r.l) / Scale(self) end
 function M:GetHeight() local r = Rect(self); return (r.t - r.b) / Scale(self) end
 function M:GetSize() return self:GetWidth(), self:GetHeight() end
+function M:GetRect() return self:GetLeft(), self:GetBottom(), self:GetWidth(), self:GetHeight() end
 function M:GetLeft() return Rect(self).l / Scale(self) end
 function M:GetRight() return Rect(self).r / Scale(self) end
 function M:GetTop() return Rect(self).t / Scale(self) end
