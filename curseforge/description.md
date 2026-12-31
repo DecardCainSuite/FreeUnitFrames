@@ -23,64 +23,85 @@
 
 # Free Unit Frames
 
-**Unit frames for every unit — player to boss — that you can shape however you like, without installing a full UI suite.**
+![Player, target and target of target in a battleground](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/hero.webp)
 
-Free Unit Frames replaces the default unit frames with clean, flat frames built on oUF, the same library ElvUI uses. Every frame has its own size, position, bars, texts, portrait, auras, castbar and border, and everything is changed from a single options window with live results.
+Unit frames for player, target, focus, pet, party, raid and bosses. The picture above is from my own game. For the same look, open `/fuf` and click **Apply Free UI**.
 
-## One click to an ElvUI look
+If you come from ElvUI, **Apply ElvUI dark** gives you that look on the player, the target and its target. After that, everything can be changed.
 
-Not sure where to start? Open the options, click **Apply ElvUI dark** on the General page, and your player, target and target of target frames get the familiar dark ElvUI look: thin bars, class-coloured names, yellow levels, abbreviated health and mana. Then change anything you like.
+## Raid and party
 
-There is a second preset, **Apply Free UI**: the look and the place of every frame, party and raid included, for the layout shared by the whole Free suite.
+![A raid of 15 in a battleground](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/raid.webp)
 
-## What you can customise
+Sort by group, class or role, and choose which way the groups grow. Players out of range fade. When somebody joins in the middle of a fight, their frame shows up right away.
 
-| Area | What you get |
-|---|---|
-| **Frames** | Player, target, target of target, focus, focus target, pet, party, raid and boss. Size, scale (for all frames and per frame), position (drag and drop), opacity, border on or off per frame. |
-| **Bars** | Health and power: textures, class or reaction colours, custom colours, background colour or tint, vertical or reversed fill, power bar on any side. |
-| **Texts** | As many texts as you want per frame. Ready-made formats (name, level, health, percent, mana, target name…) or your own tags. Own font, size, colour, outline, anchor, offsets and max width for each. |
-| **Portraits** | 3D model, 2D portrait or class icon. Inside the frame, behind the bars or detached at any size. 3D camera: zoom, distance, position, rotation, pause, background on or off. |
-| **Auras** | Buffs and debuffs with presets: everything (Blizzard-like), mine only, others only, what I can dispel, raid-relevant, crowd control, defensive cooldowns, short effects… Then size, per row, growth, spacing, duration numbers, stacks and border colour by type. |
-| **Aura zones** | A frame can show its auras in several groups, each with its place, size, direction and limits by kind: defensives, mine, crowd control, dispellable… The important kinds come first and an aura never shows twice. |
-| **Buffs that matter** | Buffs you can purge from an enemy come first, with a violet edge. A row of your group's class buffs turns grey with a red edge when one is missing. Your weapon poisons and oils show with their time and charges. |
-| **Castbar** | Size, offsets, icon, spell name, cast time, colours (including uninterruptible) and border. A failed or interrupted cast stays a moment in red, and the game's own cast bar is hidden while yours is on. |
-| **Indicators** | Raid marker, leader, ready check, combat and resting icons, **group role** (tank, healer, damage), PvP flag, elite and rare marker, threat outline. |
-| **Combo points** | Seven styles: bars, squares, circles, diamonds, stars, vertical, and animated tally marks drawn stroke by stroke (hand-drawn, pencil, chalk or plain lines). Colours, empty points, outline, animation, and placement on the player, the target or anywhere on screen. They refresh instantly when you change target. |
-| **Pet happiness** | Hunter pet happiness as a face or a coloured dot, on the pet frame or anywhere on screen, optionally hidden while the pet is happy. A thin bar can show the pet's experience. |
-| **Groups** | Party and raid headers, boss frames: growth direction, spacing, sorting by group, class or role, range fading, test mode to set them up without a group. **Invites, joins and leaves show at once, even in combat.** The game's own raid frames are hidden while yours are on. |
+![Party and boss frames](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/groups.webp)
 
-## Alerts
+A party, 10, 20 and 40 players can each have their own size, layout and place. The frames change by themselves when the group grows, even during a fight.
 
-Off by default: General › Alerts. The player frame flashes when your health falls under the threshold you set, with an optional sound. An arrow beside each party or raid member out of range points at them when the game gives positions.
+![The same screen with a party, then 10, 20 and 40 players](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/group-size.gif)
 
-## Healer tools (work in progress)
+![One line of settings for each group size](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/group-size-options.webp)
 
-Off by default: General › Healer. On party and raid frames, a spell for each click and modifier (left, right, middle, Shift / Ctrl / Alt), your class's dispel on one click, a coloured frame around a member who has something you can dispel, and up to three mouseover macros for your bars. Not yet tried in a real group: feedback welcome.
+You don't need a group to set this up, `/fuf test` fills every frame with sample players.
 
-## Profiles
+Heals on their way and shields show in the health bar, so you know who is already covered.
 
-Each character (known by its full name) can use its own profile or share one. Create, copy, reset and delete profiles from the General page, and copy the look of one frame onto another in one click.
+## Combo points
 
-## Fonts
+Bars, squares, circles, diamonds, stars, or these: tally marks written one stroke at a time, different for every series.
 
-Around fifteen fonts come with the addon or the game, and every font list shows each font in its own typeface. **Want more fonts?** Install [SharedMedia Additional Fonts](https://www.curseforge.com/wow/addons/shared-media-additional-fonts) (or any LibSharedMedia font pack): its fonts appear automatically in the font lists of Free Unit Frames, Free Bars and Free Swing. If ElvUI is installed, its Expressway and Homespun fonts can be used too.
+![Tally marks being written](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/tally.gif)
 
-## Commands
+Put them on your frame, on the target, or anywhere on the screen.
 
-- `/fuf` — open the options
-- `/fuf unlock` — move the frames
-- `/fuf test` — show test frames (party, raid, boss)
-- `/fuf preset elvui` — apply the ElvUI-style preset
-- `/fuf preset freeui` — apply the Free UI preset
-- `/fuf reset` — reset all frames
+## Auras, sorted by what matters
 
-## Free Hub
+![A target with its auras in three rows and a cast bar](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/zones.webp)
 
-Free Unit Frames works on its own. With **Free Hub** installed, its options open inside the hub next to the other Free addons, and a single minimap button replaces theirs.
+Split the icons into zones: debuffs here, crowd control there, defensives on their own row. The important ones come first, and an aura never shows twice. Buffs you can purge get a violet edge, and a buff missing in your group turns grey with a red one.
 
-## Notes
+## Portraits
 
-- Built for WoW Forever. On this client, auras go through the game's own aura system: in test mode the buffs and debuffs are sample icons that show where they will appear.
-- Not affiliated with ElvUI. Free Unit Frames embeds oUF (MIT licence, included in the download).
-- Bug reports and ideas are welcome in the comments.
+![3D model, 2D portrait and class icon](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/portraits.webp)
+
+3D, 2D or class icon, inside the frame or detached at any size.
+
+## Your own texts
+
+Add as many as you want, each with its format, font, size and place.
+
+![The format of a text](https://raw.githubusercontent.com/DecardCainSuite/FreeUnitFrames/main/curseforge/page/texts.webp)
+
+Hunters also get their pet's happiness. There are click-casting and dispel tools for healers, off by default. I haven't been able to try them in a real group yet, so tell me how they work for you.
+
+`/fuf` options, `/fuf unlock` to move the frames, `/fuf test` for sample frames.
+
+Built on oUF (MIT). Not affiliated with ElvUI.
+
+## What's new
+
+**0.18.0**
+
+- A different size and layout for a party, 10, 20 and 40 players
+- Incoming heals and shields in the health bar
+- Your threat in % on the target, focus and bosses (off by default)
+- The elite and rare marker works now. It never showed before, sorry about that
+- Level colours match the game's, and shamans should keep their totem buffs in view when they replace a totem
+
+**0.17.0**
+
+- Aura zones, buffs you can purge and missing class buffs
+
+---
+
+Found a bug, or something missing? Tell me in the comments or on [GitHub](https://github.com/DecardCainSuite/FreeUnitFrames/issues).
+
+Most windows on this page are drawn from the addon's own code, with sample data.
+
+
+## Support my work
+
+I make these addons on my own and they are free. If they are useful to you and you want to help, thank you!
+
+[![Ko-fi](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/kofi.png)](https://ko-fi.com/decardcain)[![PayPal](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/paypal.png)](https://paypal.me/flocautank)
