@@ -2,6 +2,10 @@
 
 Newest first. Each release's notes come from `CHANGELOG.md` at the time it was published.
 
+## Free Unit Frames 0.18.1
+
+- **New icon**: the whole Free suite has new icons, one object per addon in the same colours, easier to tell apart in the AddOns list and in Free Hub.
+
 ## Free Unit Frames 0.18.0
 
 - **Elite and rare marker**: works now. The dragon and the coloured outline never showed, on any frame. With the Free UI layout, the dragon sits on the free side of the frame instead of under the raid marker.
