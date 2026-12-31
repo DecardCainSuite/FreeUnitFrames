@@ -167,6 +167,13 @@ local function ConfigFunc(cfg)
     ]], cfg.width, cfg.height)
 end
 
+-- 0.18.0: raid frames with "Only in raids of 6+" off: they show a party of 5 too, in place of the party frames
+local function RaidShowsParty()
+    local r = ns.Unit("raid")
+    return (r and r.enable and r.group and not r.group.raidOnly) and true or false
+end
+ns.RaidShowsParty = RaidShowsParty
+
 local function HeaderVisibility(key)
     local cfg = ns.Unit(key)
     if not cfg.enable then return "custom hide" end
@@ -174,7 +181,9 @@ local function HeaderVisibility(key)
     -- 05/12 (EllesmereUI's finding): the [group] condition keeps the state it had before combat until combat
     -- ends, so a group joined mid-fight still reads as solo; unit tokens (party1, raid1) follow the roster at
     -- once. [group] stays OR'd in for a group with no other member.
-    if key == "party" then
+    if key == "party" and RaidShowsParty() then
+        return cfg.group.showSolo and "custom [@raid1,exists][@party1,exists][group] hide; show" or "custom hide"
+    elseif key == "party" then
         return cfg.group.showSolo and "custom [@raid6,exists] hide; show" or "custom [@raid6,exists] hide; [@party1,exists][@raid1,exists][group] show; hide"
     elseif key == "raid" then
         return cfg.group.raidOnly and "custom [@raid6,exists] show; hide" or "custom [@raid1,exists][@party1,exists][group] show; hide"
@@ -233,7 +242,7 @@ local function TestAttributes(header, key)
     else
         header:SetAttribute("startingIndex", 1)
         header:SetAttribute("showSolo", key == "party" and ns.Unit(key).group.showSolo or false)
-        header:SetAttribute("showParty", key == "party")
+        header:SetAttribute("showParty", key == "party" or RaidShowsParty())
         header:SetAttribute("showRaid", key == "raid")
     end
 end
@@ -284,7 +293,7 @@ local function SpawnHeader(key)
     local cfg = ns.Unit(key)
     local attrs = {
         ["oUF-initialConfigFunction"] = ConfigFunc(cfg),
-        showParty = key == "party",
+        showParty = key == "party" or RaidShowsParty(),
         showRaid = key == "raid",
         showPlayer = cfg.group.showPlayer,
         showSolo = (key == "party") and cfg.group.showSolo or false,
@@ -418,6 +427,17 @@ local function PositionObject(key)
     end
 end
 
+-- shows or hides the container of a group from its rules (out of combat)
+local function DriveContainer(key)
+    local c = Container(key)
+    local cond = HeaderVisibility(key):gsub("^custom ", "")
+    if cond == "hide" then
+        UnregisterStateDriver(c, "visibility"); c:Hide()
+    else
+        RegisterStateDriver(c, "visibility", cond)
+    end
+end
+
 function ns.UpdateUnit(key)
     if not objects[key] then return end
     if key == "raid" then ns.Safe("game raid frames", ns.HideNativeRaid) end
@@ -431,13 +451,8 @@ function ns.UpdateUnit(key)
         -- obj:SetVisibility(HeaderVisibility(key))   -- (before 05/12: driver on the header itself)
         if obj.visibility then UnregisterAttributeDriver(obj, "state-visibility"); obj.visibility = nil end
         obj:Show()
-        local c = Container(key)
-        local cond = HeaderVisibility(key):gsub("^custom ", "")
-        if cond == "hide" then
-            UnregisterStateDriver(c, "visibility"); c:Hide()
-        else
-            RegisterStateDriver(c, "visibility", cond)
-        end
+        DriveContainer(key)
+        if key == "raid" and objects.party then DriveContainer("party") end   -- the raid frames can take its place
     elseif key == "boss" then
         for i, f in ipairs(obj) do SetSingleEnabled(f, cfg.enable, "boss" .. i) end
     else

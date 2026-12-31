@@ -158,7 +158,7 @@ end
 function ns.UpdateDispelGlows(onlyUnit)
     local h = H()
     for _, f in ipairs(GroupFrames()) do
-        local unit = f.unit or (f.GetAttribute and f:GetAttribute("unit"))
+        local unit = ns.UnitOf(f)
         if not onlyUnit or unit == onlyUnit then
             local col = h.enabled and h.highlight and f:IsVisible() and Dispellable(unit)
             if col == UNKNOWN then   -- could not read: keep the last state

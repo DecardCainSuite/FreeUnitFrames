@@ -58,7 +58,9 @@ SECRET = {}
 issecretvalue = function(v) return v == SECRET end
 canaccessvalue = function(v) return v ~= SECRET end
 GameTooltip_SetDefaultAnchor = function() end
-RegisterStateDriver, UnregisterStateDriver = function() end, function() end
+DRIVER = {}
+RegisterStateDriver = function(f, k, v) DRIVER[f:GetName() or f] = v end
+UnregisterStateDriver = function(f) DRIVER[f:GetName() or f] = nil end
 RegisterAttributeDriver, UnregisterAttributeDriver = function() end, function() end
 function RegisterUnitWatch(f) f._watch = true; f:SetShown(UnitExists(f:GetAttribute("unit"))) end
 function UnregisterUnitWatch(f) f._watch = nil end
@@ -97,15 +99,42 @@ UnitPower, UnitPowerMax = function() return 70 end, function() return 100 end
 UnitPowerPercent = function() return 70 end
 UnitPowerType = function(t) local c = u(t) and u(t).class; if c == "ROGUE" then return 3, "ENERGY" elseif c == "WARRIOR" then return 1, "RAGE" end return 0, "MANA" end
 UnitLevel, UnitEffectiveLevel = function() return 60 end, function() return 60 end
-UnitClassification = function() return "normal" end
+UnitClassification = function(t) return u(t) and u(t).kind or "normal" end
 UnitIsTapDenied, UnitInParty, UnitInRaid = function() return false end, function() return false end, function() return false end
 UnitGroupRolesAssigned = function() return "NONE" end
-UnitThreatSituation = function() return nil end
+UnitThreatSituation = function(who, mob) local x = u(mob); return x and x.threat and who == "player" and x.threat[1] or nil end
+UnitDetailedThreatSituation = function(who, mob) local x = u(mob); if x and x.threat and who == "player" then return x.threat[1] == 3, x.threat[1], x.threat[2], x.threat[2], 100 end end
 UnitIsGroupLeader, UnitIsGroupAssistant, UnitIsPVP, UnitIsPVPFreeForAll, UnitIsMercenary = function() return false end, function() return false end, function() return false end, function() return false end, function() return false end
 UnitFactionGroup = function() return "Horde", "Horde" end
 UnitCastingInfo, UnitChannelInfo = function() end, function() end
 UnitHasVehicleUI, UnitInVehicle, UnitUsingVehicle, UnitPhaseReason = function() return false end, function() return false end, function() return false end, function() end
 UnitGetIncomingHeals, UnitGetTotalAbsorbs, UnitGetTotalHealAbsorbs = function() return 0 end, function() return 0 end, function() return 0 end
+Enum.UnitDamageAbsorbClampMode = { MissingHealth = 0, MissingHealthWithoutIncomingHeals = 1, MaximumHealth = 2 }
+Enum.UnitHealAbsorbClampMode = { MissingHealth = 0 }
+Enum.UnitIncomingHealClampMode = { MissingHealth = 0, MaximumHealth = 1 }
+-- the game's calculator: U[unit].inc = { mine, others }, U[unit].absorb
+CreateUnitHealPredictionCalculator = function()
+    local v = { over = 1 }
+    function v:Reset() end
+    function v:SetDamageAbsorbClampMode(m) assert(m); self.mode = m end
+    function v:SetHealAbsorbClampMode(m) assert(m) end
+    function v:SetIncomingHealClampMode(m) assert(m) end
+    function v:SetIncomingHealOverflowPercent(p) self.over = p end
+    function v:GetIncomingHeals()
+        local miss = UnitHealthMax(self.u) * self.over - UnitHealth(self.u)
+        local i = u(self.u).inc or { 0, 0 }
+        local all = math.min(i[1] + i[2], miss); local mine = math.min(i[1], all)
+        return all, mine, all - mine, i[1] + i[2] > miss
+    end
+    function v:GetDamageAbsorbs()
+        local room, a = UnitHealthMax(self.u) - UnitHealth(self.u), u(self.u).absorb or 0
+        if self.mode == 0 then room = room - (self:GetIncomingHeals()) end
+        return math.min(a, room), a > room
+    end
+    function v:GetHealAbsorbs() return 0, false end
+    return v
+end
+UnitGetDetailedHealPrediction = function(t, _, v) v.u = t end
 UnitIsAFK, UnitIsDND, UnitRace, UnitSex = function() return false end, function() return false end, function() return "Orc", "Orc" end, function() return 2 end
 UnitCreatureType, UnitGetAvailableRoles = function() return "Humanoid" end, function() end
 UnitTokenFromGUID = function() end
@@ -129,7 +158,7 @@ C_UnitAuras = { GetAuraDataBySpellName = function(unit, name)
     for _, a in ipairs(u(unit) and u(unit).auras or {}) do if "spell" .. a.id == name and not a.harm then return a end end
 end, IsAuraFilteredOutByInstanceID = function() return true end, GetAuraSlots = function() end }
 C_ClassColor = { GetClassColor = function(c) local x = RAID_CLASS_COLORS[c]; return x and CreateColor(x.r, x.g, x.b) end }
-C_StringUtil = { WrapString = function(s, a, b) return (a or "") .. tostring(s) .. (b or "") end, TruncateWhenZero = function(v) return v end }
+C_StringUtil = { RoundToNearestString = function(v) return tostring(v) end, WrapString = function(s, a, b) return (a or "") .. tostring(s) .. (b or "") end, TruncateWhenZero = function(v) return v end }
 -- an object whose every method answers itself
 local function Any() return setmetatable({}, { __index = function(t) return function() return t end end }) end
 C_ColorUtil = { GenerateTextColorCode = function(c) return ("ff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255) end }
@@ -153,8 +182,12 @@ do
     mt.__index = METHODS
 end
 local function method(name, fn) METHODS[name] = fn end
-method("RegisterUnitEvent", function(self, e) self:RegisterEvent(e) end)
-method("IsEventRegistered", function(self, e) return self._events and self._events[e] or false end)
+method("RegisterUnitEvent", function(self, e, a, b) self._events = self._events or {}; self._events[e] = { a, b }; return true end)
+method("IsEventRegistered", function(self, e)
+    local r = self._events and self._events[e]
+    if type(r) == "table" then return true, r[1], r[2] end
+    return r or false
+end)
 method("RegisterForClicks", function() end)
 method("SetFrameRef", function() end)
 method("Execute", function() end)
@@ -163,7 +196,9 @@ method("SetHideCountdownNumbers", function(self, v) self._noNumbers = v end)
 method("GetCountdownFontString", function(self) return self._cdText end)
 method("SetCooldown", function(self, _, d) if self._cdText then self._cdText:SetText(self._noNumbers and "" or DUR(d)) end end)
 method("SetReverseFill", function() end)
-method("SetOrientation", function() end)
+method("SetOrientation", function(self, o) self._orient = o end)
+method("GetOrientation", function(self) return self._orient or "HORIZONTAL" end)
+method("SetClipsChildren", function() end)
 method("GetReverseFill", function() return false end)
 method("SetShadowColor", function() end)
 method("GetVertexOffset", function() return 0, 0 end)
@@ -341,7 +376,7 @@ function Members(key, units)
             h.styleFunction(h, f:GetName())
             kids[i] = f
         end
-        f:SetAttribute("unit", unit); f.unit = unit
+        f:SetAttribute("unit", unit)   -- as in game: no "unit" field on the frame
         local cfg = NS.Unit(key)
         f:SetSize(cfg.width, cfg.height); f:ClearAllPoints()
         local p = h:GetAttribute("point"); local per = h:GetAttribute("unitsPerColumn") or 5

@@ -95,6 +95,7 @@ local function FreeUILook()
         debuffs = A(27.1, 10, 2, 1, "TOP", "LEFT", "UP", 0, 0),
         buffs   = A(27.1, 10, 1, 1, "TOP", "LEFT", "UP", 0, 55.2),
         raidIcon = I(40, "RIGHT", 22, 1),
+        classif = { size = 20, point = "LEFT", x = -14, y = 0 },
         leader = I(12, "TOPRIGHT", -6, 1),
     }))
     ns.SetLook("targettarget", base({
@@ -117,6 +118,7 @@ local function FreeUILook()
         debuffs = A(32.5, 6, 2, 1, "TOP", "LEFT", "UP", 0, 0),
         buffs   = A(32.5, 6, 3, 1, "TOP", "LEFT", "UP", 0, 66),
         raidIcon = I(40, "RIGHT", 22, 1),
+        classif = { size = 20, point = "LEFT", x = -14, y = 0 },
     }))
     ns.SetLook("focustarget", { enable = false })
     ns.SetLook("pet", base({
@@ -176,6 +178,7 @@ local function FreeUILook()
         buffs   = A(26, 4, 2, 1, "RIGHT", "RIGHT", "DOWN", 1, 0),
         debuffs = A(26, 4, 2, 1, "LEFT", "LEFT", "DOWN", -1, 0),
         raidIcon = I(40, "RIGHT", 22, 1),
+        classif = { size = 20, point = "RIGHT", x = -14, y = 0 },
         group = { growth = "DOWN", spacing = 26 },
     }))
     for _, u in ipairs({ "player", "target", "targettarget", "focus", "party", "raid", "boss" }) do

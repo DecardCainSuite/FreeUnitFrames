@@ -150,6 +150,10 @@ local BASE = {
     classif   = { enable = false, size = 20, point = "RIGHT", x = 16, y = 0, outline = false },   -- outline: a coloured frame edge
     readyCheck = { enable = true, size = 18, point = "CENTER", x = 0, y = 0 },
     threat    = { enable = true },
+    threatText = { enable = false, size = 13, point = "BOTTOMLEFT", x = 20, y = 9 },   -- 0.18.0: target, focus and boss
+    -- 0.18.0: incoming heals and shields, after the health fill
+    prediction = { heals = true, absorbs = true, myColor = { 0.20, 0.85, 0.40, 0.75 }, otherColor = { 0.10, 0.55, 0.30, 0.75 },
+                   absorbColor = { 0.55, 0.80, 1.00, 0.70 } },
     range     = { enable = false, alpha = 0.45 },
     classPower = { enable = false, height = 6, gap = 2, width = 0, where = "TARGET_TOP", visibility = "COMBAT_HOSTILE", onScreen = false, screen = { "CENTER", 0, -170 }, border = { mode = "INHERIT", useColor = false, color = { 0, 0, 0, 1 }, size = 0 },
                    -- look: BARS (fill the width), SQUARES, CIRCLES, DIAMONDS, STARS, VERTICAL (thin sticks), TALLY (hand-written marks)
@@ -337,6 +341,15 @@ local function PrepareProfile(pr)
     if fc.width == 239 and fc.height == 38 and fc.x == -40 and fc.y == 40 and not fc.onScreen then
         fc.width, fc.height, fc.x, fc.y = 160, 24, 40, -3
     end
+    -- 0.18.0: with the raid marker of the Free UI layout (40, right of the frame), the dragon left at its default place
+    -- would sit under it, and the threat number on the power text
+    for u, at in pairs({ target = { "LEFT", -14 }, focus = { "LEFT", -14 }, boss = { "RIGHT", -14 } }) do
+        local c, r, t = pr.units[u].classif, pr.units[u].raidIcon, pr.units[u].threatText
+        if r.enable and r.size == 40 and r.point == "RIGHT" and r.x == 22 then
+            if c.size == 20 and c.point == "RIGHT" and c.x == 16 and c.y == 0 then c.point, c.x = at[1], at[2] end
+            if t.point == "BOTTOMLEFT" and t.x == 20 and t.y == 9 then t.point, t.x, t.y = "LEFT", 20, 12 end
+        end
+    end
     pr.global = fill(pr.global or {}, GLOBAL_DEFAULTS)
     pr.global.minimap = nil -- the minimap button is account-wide (db.minimap)
     return pr
@@ -519,14 +532,14 @@ end
 ns.TAB_KEYS = {
     frame = { "width", "height", "scale", "pos", "barAlpha", "border" },
     portrait = { "portrait" },
-    bars = { "health", "power" },
+    bars = { "health", "power", "prediction" },
     combo = { "classPower" },
     texts = { "texts" },
     auras = { "buffs", "debuffs" },
     castbar = { "castbar" },
     detach = { "power.detach", "power.detAnchor", "power.detX", "power.detY", "power.detW", "power.detH", "power.screen", "power.border",
                "castbar.onScreen", "castbar.screen" },
-    indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "pvp", "classif", "petXP", "threat", "range" },
+    indicators = { "raidIcon", "leader", "role", "readyCheck", "combat", "resting", "pvp", "classif", "petXP", "threat", "threatText", "range" },
     happiness = { "happiness" },
     group = { "group" },
 }
@@ -706,6 +719,10 @@ do
         return text
     end
     Events["fuf:level"] = "UNIT_LEVEL PLAYER_LEVEL_UP UNIT_FACTION"
+    -- 0.18.0: your threat on this enemy ("87"), nothing without a group or a pet
+    if oUF.Tags.SharedEvents then oUF.Tags.SharedEvents.GROUP_ROSTER_UPDATE = true end
+    Methods["fuf:threat"] = function(u) return ns.ThreatPercent and (ns.ThreatPercent(u)) end
+    Events["fuf:threat"] = "UNIT_THREAT_LIST_UPDATE UNIT_THREAT_SITUATION_UPDATE GROUP_ROSTER_UPDATE"
     Methods["fuf:pp"] = function(u) return Abbr(UnitPower(u)) end
     Events["fuf:pp"] = PP
     Methods["fuf:perpp"] = function(u) return ppPercent(u, "%d%%") end
@@ -954,6 +971,7 @@ do
         for _, it in ipairs(ns.TAG_PRESETS[group]) do all[#all + 1] = it end
     end
     all[#all + 1] = { key = "[fuf:perpp]", label = "Power %" }
+    all[#all + 1] = { key = "[fuf:threat<%]", label = "My threat % (enemy)" }
     all[#all + 1] = { key = "[classification]", label = "Classification" }
     all[#all + 1] = { key = "[status]", label = "Status (Dead / Offline / Zzz)" }
     ns.TAG_PRESETS.custom = all

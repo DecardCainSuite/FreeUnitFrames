@@ -143,6 +143,13 @@ local function SetElement(frame, name, on)
     end
 end
 
+-- 0.18.0: the unit a frame shows. Our oUF keeps it in __unit; "frame.unit" does not exist there, so what read it alone
+-- never ran in game (elite / rare marker, class colour of the target's castbar, smooth power).
+local function UnitOf(frame)
+    return frame.__unit or (frame.GetAttribute and frame:GetAttribute("unit")) or nil
+end
+ns.UnitOf = UnitOf
+
 local function Indicator(frame, layer)
     local t = frame.fufOverlay:CreateTexture(nil, layer or "OVERLAY", nil, 7)
     t:SetSize(16, 16)
@@ -527,7 +534,15 @@ local function ContainerGroups(key, c)
             without = without .. "|!" .. TYPE_TOKENS[t]
         end
     end
-    if #groups == 0 then groups[1] = { key = "fuf_all", filter = base, max = num, candidates = candidates } end
+    if #groups == 0 then
+        groups[1] = { key = "fuf_all", filter = base, max = num, candidates = candidates }
+        -- 0.18.0: a shaman's totem buffs, found by their spell (Auras.lua: ns.MyTotemBuffs)
+        local totems = key == "Buffs" and c.who == "mine" and not maxD and ns.MyTotemBuffs()
+        if totems then
+            groups[1].candidates = { excludeSpellIDs = totems }
+            groups[2] = { key = "fuf_totems", filter = "HELPFUL", max = num, candidates = { includeSpellIDs = totems } }
+        end
+    end
     return groups
 end
 
@@ -744,7 +759,7 @@ local function SetupContainer(frame, key, ct, c, rows, pt, groups)
     ct:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5])
     ct.fufAnchor = pt
     -- unit first, and shown: the container only builds its groups while it is shown (as in ElvUI)
-    local unit = frame.unit or frame:GetAttribute("unit")
+    local unit = UnitOf(frame)
     ct:SetUnit(unit or ""); ct.fufUnit = unit or ""
     if ct.SetEnabled then ct:SetEnabled(true) end
     ct:Show()
@@ -834,7 +849,7 @@ ns.ZonesOn = ZonesOn
 local function ApplyZones(frame, cfg)
     local list = ZonesOn(cfg) and cfg.zones.list or {}
     frame.fufZones = frame.fufZones or {}
-    local unit = frame.unit or frame:GetAttribute("unit")
+    local unit = UnitOf(frame)
     for i = 1, math.max(#list, #frame.fufZones) do
         local z, key = list[i], "Zone" .. i
         local ct = frame[key]
@@ -1035,7 +1050,7 @@ local function UpdateMissing(frame, c)
     m:Show()
     local list
     if Samples(frame) then list = { ns.CLASS_BUFFS[2] }
-    else list = ns.MissingBuffs(frame.unit or frame:GetAttribute("unit") or "", c.scope, c.max) end
+    else list = ns.MissingBuffs(UnitOf(frame) or "", c.scope, c.max) end
     for i, f in ipairs(list) do
         m.marks[i] = m.marks[i] or MarkIcon(m)
         m.marks[i].icon:SetTexture(f.icon)
@@ -1066,7 +1081,7 @@ end
 
 -- keeps the containers on the right unit (group frames change unit, target changes...)
 local function ContainersUpdate(self)
-    local unit = self.unit or self:GetAttribute("unit")
+    local unit = UnitOf(self)
     ZoneSides(self, unit)
     local function update(ct)
         if ct and ct.fufCfg and ct:IsShown() then
@@ -1079,7 +1094,7 @@ local function ContainersUpdate(self)
 end
 -- a duel, a mind control, a PvP flag: the same unit becomes an enemy or a friend
 local function SideChanged(self, _, unit)
-    if unit and unit == self.unit then ZoneSides(self, unit) end
+    if unit and unit == UnitOf(self) then ZoneSides(self, unit) end
 end
 if USE_CONTAINERS then
     oUF:AddElement("FUFAuraContainers", ContainersUpdate,
@@ -1136,7 +1151,7 @@ local function CastColor(element)
     local frame = element.__owner
     -- class colour for players (NPCs keep the custom colour)
     if element.fufClassColor and frame then
-        local cc = ns.UnitClassColor(frame.unit, frame.fufKey)
+        local cc = ns.UnitClassColor(UnitOf(frame), frame.fufKey)
         if cc then c = cc end
     end
     if c then element:SetStatusBarColor(c[1], c[2], c[3]) end
@@ -1214,7 +1229,7 @@ local function ApplyCastbar(frame, c, cfg)
         local col = c.color
         if c.colorClass then
             if frame.fufIsPreview then col = ns.SimClassColor(frame) or col
-            else col = ns.UnitClassColor(frame.unit, frame.fufKey) or col end
+            else col = ns.UnitClassColor(UnitOf(frame), frame.fufKey) or col end
         end
         if col then cb:SetStatusBarColor(col[1], col[2], col[3]) end
     end
@@ -1540,8 +1555,9 @@ local CLASSIF_RGB = { elite = { 1, 0.82, 0.2 }, worldboss = { 1, 0.82, 0.2 },
 -- the unit's classification ("elite", "rare", "rareelite", "worldboss", "normal"...); a sample in test mode
 local function ClassifKind(frame)
     if Samples(frame) then return "elite" end
-    if frame.unit and UnitExists(frame.unit) then
-        local cl = UnitClassification(frame.unit)
+    local unit = UnitOf(frame)
+    if unit and UnitExists(unit) then
+        local cl = UnitClassification(unit)
         if oUF:NotSecretValue(cl) and cl then return cl end
     end
 end
@@ -1575,8 +1591,7 @@ local function BuildClassif(frame)
     el:Hide()
     frame.fufClassif = el
     local ol = CreateFrame("Frame", nil, frame)
-    ol:SetPoint("TOPLEFT", -1, 1)
-    ol:SetPoint("BOTTOMRIGHT", 1, -1)
+    -- placed around the border by ApplyFrame
     ol:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
     Edges(ol, "BACKGROUND", 2)
     ol:Hide()
@@ -1587,10 +1602,14 @@ local function BuildClassif(frame)
         ev:RegisterEvent(e)
     end
     ev:SetScript("OnEvent", function(_, event, unit)
-        if event == "UNIT_CLASSIFICATION_CHANGED" and unit ~= frame.unit then return end
+        if event == "UNIT_CLASSIFICATION_CHANGED" and unit ~= UnitOf(frame) then return end
         ClassifShow(frame)
     end)
 end
+
+-- read again with every full update of the frame: a frame with no events of its own (target of target) follows too
+oUF:AddElement("FUFClassif", function(self) ClassifShow(self) end,
+    function(self) return self.fufClassif and true end, function() end)
 
 function ns.ApplyClassif(frame, c)
     local el = frame.fufClassif
@@ -1661,6 +1680,164 @@ function ns.ApplyPetXP(frame, c)
     ns.UpdatePetXP(frame)
 end
 
+-- ------------------------------------------------------------ threat number (0.18.0)
+-- Your threat on the enemy, 100 % = it turns to you. The number can be secret: it only goes through the game's own
+-- rounding, and is never compared.
+local THREAT_UNITS = { target = true, focus = true, boss = true }
+ns.THREAT_UNITS = THREAT_UNITS
+local function ThreatPercent(unit)
+    if not unit or not UnitExists(unit) or not (IsInGroup() or UnitExists("pet")) then return end
+    local ok, _, status, pct = pcall(UnitDetailedThreatSituation, "player", unit)
+    if not ok then return end
+    if not oUF:NotSecretValue(pct) then
+        if C_StringUtil and C_StringUtil.RoundToNearestString then return C_StringUtil.RoundToNearestString(pct), status end
+        return
+    end
+    if not pct or pct <= 0 then return end
+    return tostring(math.floor(pct + 0.5)), status
+end
+ns.ThreatPercent = ThreatPercent
+
+local function ThreatTextUpdate(self)
+    local fs, c = self.fufThreat, self.fufThreatCfg
+    if not (fs and c and c.enable and THREAT_UNITS[self.fufKey]) then
+        if fs then fs:Hide() end
+        return
+    end
+    local text, status
+    if Samples(self) then text, status = "87", 1 else text, status = ThreatPercent(UnitOf(self)) end
+    if oUF:NotSecretValue(text) and not text then fs:Hide(); return end
+    local col = oUF:NotSecretValue(status) and status and status > 0 and oUF.colors.threat[status]
+    if col then fs:SetTextColor(col:GetRGB()) else fs:SetTextColor(1, 1, 1) end
+    fs:SetFormattedText("%s%%", text)
+    fs:Show()
+end
+local function BuildThreatText(frame)
+    local fs = frame.fufOverlay:CreateFontString(nil, "OVERLAY")
+    ns.SetFont(fs)
+    fs:SetWordWrap(false)
+    fs:Hide()
+    frame.fufThreat = fs
+end
+oUF:AddElement("FUFThreatText", ThreatTextUpdate,
+    function(self)
+        if not self.fufThreat then return end
+        if THREAT_UNITS[self.fufKey] and not self.fufIsPreview then
+            self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatTextUpdate)
+            self:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE", ThreatTextUpdate)
+            self:RegisterEvent("GROUP_ROSTER_UPDATE", ThreatTextUpdate, true)
+        end
+        return true
+    end,
+    function(self)
+        self:UnregisterEvent("UNIT_THREAT_LIST_UPDATE", ThreatTextUpdate)
+        self:UnregisterEvent("UNIT_THREAT_SITUATION_UPDATE", ThreatTextUpdate)
+        self:UnregisterEvent("GROUP_ROSTER_UPDATE", ThreatTextUpdate)
+        self.fufThreat:Hide()
+    end)
+function ns.ApplyThreatText(frame, c)
+    local fs = frame.fufThreat
+    if not fs then return end
+    frame.fufThreatCfg = c
+    if c and c.enable then
+        ns.SetFont(fs, c.size, "OUTLINE")
+        fs:ClearAllPoints()
+        fs:SetPoint("CENTER", frame, c.point, c.x, c.y)
+    end
+    ThreatTextUpdate(frame)
+end
+
+-- ------------------------------------------------------------ incoming heals and shields (0.18.0)
+-- oUF's HealthPrediction: three bars that follow each other after the health fill (my heals, the others', shields).
+-- The game computes and cuts the numbers (they can be secret); the bars are as long as the health bar and clipped to it.
+local PREDICT = { "healingPlayer", "healingOther", "damageAbsorb" }
+local function BuildPrediction(frame)
+    if not (oUF.isModern and CreateUnitHealPredictionCalculator) then return end
+    local health = frame.Health
+    local clip = CreateFrame("Frame", nil, health)
+    clip:SetAllPoints()
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(health:GetFrameLevel())
+    local el = { fufClip = clip, fufBars = {}, maxOverflow = 1 }
+    for _, k in ipairs(PREDICT) do
+        local b = CreateFrame("StatusBar", nil, clip)
+        b:SetStatusBarTexture(WHITE)
+        b:SetFrameLevel(health:GetFrameLevel())
+        b:SetMinMaxValues(0, 1); b:SetValue(0)
+        el.fufBars[k] = b
+    end
+    -- a shield larger than the missing health: a bright line at the full end of the bar
+    local over = clip:CreateTexture(nil, "OVERLAY")
+    over:SetTexture(WHITE)
+    over:Hide()
+    el.fufOver = over
+    -- test and unlock mode: sample amounts
+    el.PostUpdate = function(e)
+        if Samples(frame) then ns.PredictionSample(frame) end
+    end
+    frame.HealthPrediction = el
+end
+function ns.PredictionSample(frame)
+    local el = frame.HealthPrediction
+    for k, v in pairs({ healingPlayer = 10, healingOther = 6, damageAbsorb = 10 }) do
+        if el[k] then el[k]:SetMinMaxValues(0, 100); el[k]:SetValue(v); el[k]:Show() end
+    end
+    if el.overDamageAbsorbIndicator then el.overDamageAbsorbIndicator:SetAlpha(0) end
+end
+function ns.ApplyPrediction(frame, cfg)
+    local el, c = frame.HealthPrediction, cfg.prediction
+    if not el then return end
+    local on = c and (c.heals or c.absorbs) and not frame.fufIsPreview
+    SetElement(frame, "HealthPrediction", false)
+    local bars, health = el.fufBars, frame.Health
+    for _, k in ipairs(PREDICT) do bars[k]:Hide(); el[k] = nil end
+    el.fufOver:Hide(); el.overDamageAbsorbIndicator = nil
+    if not c or not (c.heals or c.absorbs) then return end
+    if c.heals then el.healingPlayer, el.healingOther = bars.healingPlayer, bars.healingOther end
+    if c.absorbs then
+        el.damageAbsorb, el.overDamageAbsorbIndicator = bars.damageAbsorb, el.fufOver
+        el.fufOver:SetAlpha(0); el.fufOver:Show()
+    end
+    local modes = Enum and Enum.UnitDamageAbsorbClampMode
+    if modes then el.damageAbsorbClampMode = c.heals and modes.MissingHealth or modes.MissingHealthWithoutIncomingHeals end
+    local vertical, reverse = cfg.health.vertical, cfg.health.reverse and true or false
+    local color = { healingPlayer = c.myColor, healingOther = c.otherColor, damageAbsorb = c.absorbColor }
+    local from = health:GetStatusBarTexture()
+    for _, k in ipairs(PREDICT) do
+        local b = el[k]
+        if b then
+            local col = color[k]
+            b:SetStatusBarTexture(ns.Texture())
+            b:SetStatusBarColor(col[1], col[2], col[3], col[4] or 1)
+            b:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+            b:SetReverseFill(reverse)
+            b:ClearAllPoints()
+            if vertical then
+                local a, z = reverse and "TOP" or "BOTTOM", reverse and "BOTTOM" or "TOP"
+                b:SetPoint(a .. "LEFT", from, z .. "LEFT"); b:SetPoint(a .. "RIGHT", from, z .. "RIGHT")
+                b:SetHeight(math.max(1, cfg.height))
+            else
+                local a, z = reverse and "RIGHT" or "LEFT", reverse and "LEFT" or "RIGHT"
+                b:SetPoint("TOP" .. a, from, "TOP" .. z); b:SetPoint("BOTTOM" .. a, from, "BOTTOM" .. z)
+                b:SetWidth(math.max(1, cfg.width))
+            end
+            from = b:GetStatusBarTexture()
+        end
+    end
+    local o, col = el.fufOver, c.absorbColor
+    o:SetVertexColor(col[1], col[2], col[3], 1)
+    o:ClearAllPoints()
+    if vertical then
+        local z = reverse and "BOTTOM" or "TOP"
+        o:SetPoint(z .. "LEFT"); o:SetPoint(z .. "RIGHT"); o:SetHeight(3)
+    else
+        local z = reverse and "LEFT" or "RIGHT"
+        o:SetPoint("TOP" .. z); o:SetPoint("BOTTOM" .. z); o:SetWidth(3)
+    end
+    el.isHoriz, el.size = nil, nil       -- oUF measures the health bar again
+    if on then SetElement(frame, "HealthPrediction", true) else ns.PredictionSample(frame) end
+end
+
 local function Style(frame, unit)
     frame:RegisterForClicks("AnyUp")
     -- 06/12 (EllesmereUI): up-only secure buttons must say so, or "cast on key down" makes them act on a press
@@ -1670,7 +1847,7 @@ local function Style(frame, unit)
     -- HookScript: group frames use the secure enter/leave handlers of their header
     -- unit tooltip on mouse-over (own handler: the Blizzard one is not there on every client)
     frame:HookScript("OnEnter", function(self)
-        local unit = self.unit or self:GetAttribute("unit")
+        local unit = UnitOf(self)
         if not unit or (GameTooltip.IsForbidden and GameTooltip:IsForbidden()) then return end
         -- the unit frame is a secure button: the tooltip's owner is an unprotected frame (UIParent)
         if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, UIParent) else GameTooltip:SetOwner(UIParent, "ANCHOR_BOTTOMRIGHT") end
@@ -1698,15 +1875,24 @@ local function Style(frame, unit)
     threat:SetPoint("TOPLEFT", -1, 1)
     threat:SetPoint("BOTTOMRIGHT", 1, -1)
     threat:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
-    Edges(threat, "BACKGROUND", 2)
+    Edges(threat, "BORDER", 2)          -- over the elite / rare outline, which has the same place
     threat.SetVertexColor = function(self, r, g, b) EdgeColor(self, r, g, b, 1) end
     threat:Hide()
+    -- 0.18.0: on an enemy, "threat" is yours on it: asked without you, the game has no answer. In a group or with a
+    -- pet only: alone, everything you fight is on you.
+    threat.PreUpdate = function(el, u)
+        el.feedbackUnit = nil
+        if not ns.ZONE_TWO_SIDED[key] or not u or not UnitExists(u) then return end
+        local ok, foe = pcall(UnitCanAttack, "player", u)
+        if ok and oUF:NotSecretValue(foe) and foe and (IsInGroup() or UnitExists("pet")) then el.feedbackUnit = "player" end
+    end
     frame.ThreatIndicator = threat
 
     local health = Bar(frame)
     health.colorDisconnected = true
     health.colorHealth = true
     frame.Health = health
+    BuildPrediction(frame)
 
     local power = Bar(frame)
     power.frequentUpdates = true
@@ -1717,7 +1903,7 @@ local function Style(frame, unit)
         if self.fufT < 0.05 then return end
         self.fufT = 0
         local owner = self.__owner
-        if self.ForceUpdate and owner and owner.unit then
+        if self.ForceUpdate and owner and UnitOf(owner) then
             self:ForceUpdate()
             for _, fs in ipairs(owner.fufPowerTexts or {}) do
                 if fs:IsShown() and fs.UpdateTag then fs:UpdateTag() end
@@ -1769,6 +1955,7 @@ local function Style(frame, unit)
     end
     frame.PvPIndicator = Indicator(frame)
     BuildClassif(frame)
+    BuildThreatText(frame)
     if key == "pet" then BuildPetXP(frame) end
     frame.Range = { insideAlpha = 1, outsideAlpha = 0.45 }
 
@@ -1903,7 +2090,8 @@ end
 -- Every live oUF element is switched off on the preview frame (they would show the real player and overwrite
 -- the sample values), then bars, portrait, combo points and threat are drawn by hand.
 local LIVE_ELEMENTS = { "Health", "Power", "Portrait", "ClassPower", "Castbar", "ThreatIndicator", "Range", "FUFAuraContainers",
-    "RaidTargetIndicator", "LeaderIndicator", "GroupRoleIndicator", "ReadyCheckIndicator", "CombatIndicator", "RestingIndicator" }
+    "RaidTargetIndicator", "LeaderIndicator", "GroupRoleIndicator", "ReadyCheckIndicator", "CombatIndicator", "RestingIndicator",
+    "HealthPrediction", "FUFThreatText" }
 local CLASS_ICONS = "Interface\\TargetingFrame\\UI-Classes-Circles"
 
 local function ApplyPreviewSim(frame, cfg)
@@ -2037,6 +2225,9 @@ function ns.ApplyFrame(frame)
     frame.ThreatIndicator:ClearAllPoints()
     frame.ThreatIndicator:SetPoint("TOPLEFT", -fb, fb)
     frame.ThreatIndicator:SetPoint("BOTTOMRIGHT", fb, -fb)
+    frame.fufRarityOutline:ClearAllPoints()
+    frame.fufRarityOutline:SetPoint("TOPLEFT", -fb, fb)
+    frame.fufRarityOutline:SetPoint("BOTTOMRIGHT", fb, -fb)
 
     -- geometry ----------------------------------------------------------
     -- The frame is a box: portrait (left/right) and power bar (any side) take
@@ -2123,6 +2314,7 @@ function ns.ApplyFrame(frame)
     -- opacity of the health fill only (the background under it keeps its own colour and alpha)
     local htex = health:GetStatusBarTexture()
     if htex then htex:SetAlpha(hc.fillAlpha or 1) end
+    ns.ApplyPrediction(frame, cfg)
     -- own mana colour (General settings), other power types keep the oUF colours
     local mc = g.manaColor
     if type(mc) == "table" then
@@ -2230,6 +2422,7 @@ function ns.ApplyFrame(frame)
     PlaceIndicator(frame, frame.RestingIndicator, "RestingIndicator", cfg.resting)
     PlaceIndicator(frame, frame.PvPIndicator, "PvPIndicator", cfg.pvp)
     ns.ApplyClassif(frame, cfg.classif)
+    ns.ApplyThreatText(frame, cfg.threatText)
     if key == "pet" and not frame.fufIsPreview and ns.ApplyHappiness then ns.ApplyHappiness(frame) end
     if frame.fufPetXP then ns.ApplyPetXP(frame, cfg.petXP) end
 
@@ -2254,7 +2447,7 @@ function ns.ApplyFrame(frame)
         ApplyPreviewSim(frame, cfg)     -- sample state, no live unit
         return
     end
-    if frame.unit or frame:GetAttribute("unit") then
+    if UnitOf(frame) then
         frame:UpdateAllElements("ElvUI_UpdateAllElements")
     end
 end

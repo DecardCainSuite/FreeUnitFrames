@@ -399,7 +399,7 @@ function Advance(sec, step)
         for i = 1, #ALL do local f = ALL[i]; if f._scripts.OnUpdate and f:IsVisible() then f._scripts.OnUpdate(f, step) end end
     end
 end
-function Fire(event, ...) for i = 1, #ALL do local f = ALL[i]; if f._events and f._events[event] and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end end end
+function Fire(event, ...) for i = 1, #ALL do local f = ALL[i]; local r = f._events and f._events[event]; if r and (r == true or r[1] == (...) or r[2] == (...)) and f._scripts.OnEvent then f._scripts.OnEvent(f, event, ...) end end end
 -- sizes settle: OnSizeChanged runs on every frame whose size changed, until nothing moves
 function Settle()
     for _ = 1, 8 do

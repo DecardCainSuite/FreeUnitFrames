@@ -23,6 +23,15 @@ ns.DEFENSIVES = set(
     5277, 871, 12975, 12976, 20230, 19263,                   -- Evasion, Shield Wall, Last Stand, Retaliation, Deterrence
     6229, 11739, 11740, 28610)                               -- Shadow Ward
 
+-- 0.18.0: buffs of a shaman's totems. The totem casts them: once it is replaced or gone, the game no longer says they are
+-- yours, although the buff stays a moment. A shaman's "mine" finds them by their spell instead.
+local TOTEM_BUFFS = set(
+    8072, 8156, 8157, 10403, 10404, 10405, 8076, 8162, 8163, 10441, 25362,           -- Stoneskin, Strength of Earth
+    8182, 10476, 10477, 8185, 10534, 10535, 10596, 10598, 10599,                     -- Frost, Fire, Nature Resistance
+    8178, 8836, 10626, 25360, 15108, 15109, 15110, 25909, 6495,                      -- Grounding, Grace of Air, Windwall, Tranquil Air, Sentry
+    5672, 6371, 6372, 10460, 10461, 5677, 10491, 10493, 10494,                       -- Healing Stream, Mana Spring
+    16190, 16191, 17354, 17355, 17359, 17360)                                        -- Mana Tide
+
 -- class buffs: one family counts as present with any of its spells. mana = only useful to mana users,
 -- own = asked for only when this character can cast it (talents of the others are unknown)
 ns.CLASS_BUFFS = {
@@ -53,6 +62,17 @@ local function KnowsAny(ids)
     for id in pairs(ids) do if Known(id) then return true end end
     return false
 end
+
+-- the totem buffs when this character is a shaman, else nil
+local shaman
+function ns.MyTotemBuffs()
+    if shaman == nil then
+        local ok, _, token = pcall(UnitClass, "player")
+        if ok and token and oUF:NotSecretValue(token) then shaman = token == "SHAMAN" end
+    end
+    return shaman and TOTEM_BUFFS or nil
+end
+function ns.ResetShaman() shaman = nil end     -- tests
 
 -- offensive dispels: Purge, Dispel Magic, Tranquilizing Shot, Spellsteal; Devour Magic of the felhunter
 local PURGE, PET_PURGE = { 370, 8012, 528, 988, 19801, 30449 }, { 19505, 19731, 19734, 19736 }
@@ -100,7 +120,16 @@ function ns.ZoneGroups(unitKey, z)
     if z.kind == "HELPFUL" then
         local rest = { excludeSpellIDs = ns.DEFENSIVES, maxDuration = maxD }
         add("def", "friend", "HELPFUL", q.def, { includeSpellIDs = ns.DEFENSIVES })
+        -- totem buffs have no end: a zone with a longest duration leaves them out, as before
+        local totems = not maxD and (tonumber(q.mine) or 0) > 0 and ns.MyTotemBuffs()
+        if totems then
+            local no = {}
+            for id in pairs(ns.DEFENSIVES) do no[id] = true end
+            for id in pairs(totems) do no[id] = true end
+            rest = { excludeSpellIDs = no }
+        end
         add("mine", "friend", "HELPFUL|PLAYER", q.mine, rest)
+        if totems then add("totems", "friend", "HELPFUL", q.mine, { includeSpellIDs = totems }) end
         add("short", "friend", "HELPFUL|!PLAYER", q.short, rest)
         if two then
             local no = ""

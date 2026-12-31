@@ -1,3 +1,14 @@
+## Free Unit Frames 0.18.0 (not released yet)
+
+- **Elite and rare marker**: works now. The dragon and the coloured outline never showed, on any frame. With the Free UI layout, the dragon sits on the free side of the frame instead of under the raid marker.
+- **Incoming heals and shields**: shown in the health bar, after the health: your heals, the heals of others, then shields. A bright line at the end of the bar means the shield is larger than the missing health. Bars tab of each frame: turn them off or change their colours.
+- **Threat number** (off by default): your threat on the target, the focus or a boss, in %, coloured like the game's threat warning. Indicators tab, "Show my threat in %". In a text of your own: [fuf:threat].
+- **Threat glow on an enemy**: "Glow when you have threat" now follows your threat on that enemy, in a group or with a pet.
+- **Raid frames in a party**: with "Only in raids of 6+" off (Raid card, Group tab), the raid frames also show a party of 5, in place of the party frames. Before, a party showed no raid frames at all.
+- **Shaman totems**: with buffs set to "mine", totem buffs are found by their spell, so they should no longer vanish when a totem is replaced. The same totem buff from another shaman of the group shows too.
+- **Castbar in class colour**: works on the target and the focus too.
+- **Power bar**: energy and mana move smoothly on the single frames.
+
 ## Free Unit Frames 0.17.0
 
 - **Aura zones** (Auras page, "Aura display: Zones"): a frame can show its auras in several groups, each with its place, size and direction, and a limit for each kind of aura (defensives, mine, crowd control, dispellable...). The important kinds come first and an aura never shows twice.

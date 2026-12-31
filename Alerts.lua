@@ -164,7 +164,7 @@ end
 function ns.UpdateArrows()
     local on = A().arrows
     for _, f in ipairs(ns.GroupFrames and ns.GroupFrames() or {}) do
-        local unit = f.unit or (f.GetAttribute and f:GetAttribute("unit"))
+        local unit = ns.UnitOf(f)
         local show = false
         if on and unit and unit ~= "player" and UnitExists(unit) and f:IsVisible() then
             local ok, inR, checked = pcall(UnitInRange, unit)

@@ -1048,6 +1048,15 @@ local function Build()
     SegRow(p, "Empty part", RX, y(7), COLW, BGMODE, "power.bgMode", pwOn)
     ColorRow(p, "Empty part colour", RX, y(8), COLW, "power.bgColor", true, nil, function() return pwOn() and not pTint() end)
     SliderRow(p, "Brightness", RX, y(8), COLW, "power.bgMult", percent, function() return pwOn() and pTint() end)
+    Caption(p, "Incoming heals and shields", LX, y(11))
+    local healOn = function() return Get("prediction.heals") and true or false end
+    local absOn = function() return Get("prediction.absorbs") and true or false end
+    SwitchRow(p, "Show incoming heals", LX, y(12), COLW, "prediction.heals")
+    SwitchRow(p, "Show shields", LX, y(13), COLW, "prediction.absorbs")
+    ColorRow(p, "My heals", RX, y(12), COLW, "prediction.myColor", true, nil, healOn)
+    ColorRow(p, "Heals of others", RX, y(13), COLW, "prediction.otherColor", true, nil, healOn)
+    ColorRow(p, "Shields", RX, y(14), COLW, "prediction.absorbColor", true, nil, absOn)
+    Hint(p, "They follow the health in its bar. A bright line at the end of the bar: the shield is larger than the missing health.", LX, y(14) + 4, COLW, absOn)
     Hint(p, "Combo points have their own tab (Player or Target card).", RX, y(9) + 4, COLW, function() return scope == "player" end)
 
     -- ---------------- Texts
@@ -1100,7 +1109,7 @@ local function Build()
         function() return Get(TP("format")) end,
         function(v) Set(TP("format"), v) end, false, textOn)
     InputRow(p, "Format", LX, y(5), COLW, TP("format"), textOn)
-    Hint(p, "Any oUF tag works, e.g. [raidcolor][name], [fuf:hp], [fuf:perhp], [fuf:pp], [smartlevel], [classification], [dead]. Text outside brackets is shown as is. Press Enter to apply.", LX, y(6) + 4, COLW, textOn)
+    Hint(p, "Any oUF tag works, e.g. [raidcolor][name], [fuf:hp], [fuf:perhp], [fuf:pp], [smartlevel], [classification], [fuf:threat], [dead]. Text outside brackets is shown as is. Press Enter to apply.", LX, y(6) + 4, COLW, textOn)
     Caption(p, "Colour", LX, y(8) - 4, textOn)
     local function colorMode()
         local t = Get(textPath()) or {}
@@ -1481,6 +1490,17 @@ local function Build()
     Caption(p, "Preview", RX, y(5))
     Hint(p, "\"Test frames\" or \"Unlock\" shows sample icons (skull, leader crown, role, ready check, combat, resting) so you can place them. The real icons come back afterwards.", RX, y(5) - 18, COLW)
 
+    -- threat number: target, focus and boss
+    local thScope = function() return ns.THREAT_UNITS[scope] or false end
+    local thOn = function() return thScope() and Get("threatText.enable") and true or false end
+    Caption(p, "Threat number", RX, y(7), thScope)
+    SwitchRow(p, "Show my threat in %", RX, y(8), COLW, "threatText.enable", thScope)
+    SliderRow(p, "Size", RX, y(9), COLW, "threatText.size", { lo = 6, hi = 40, step = 1, parse = positive }, thOn)
+    DropdownRow(p, "Anchor", RX, y(10), COLW, POINTS, "threatText.point", false, thOn)
+    SliderRow(p, "Offset X", RX, y(11), COLW, "threatText.x", { lo = -100, hi = 100, step = 1, parse = any }, thOn)
+    SliderRow(p, "Offset Y", RX, y(12), COLW, "threatText.y", { lo = -100, hi = 100, step = 1, parse = any }, thOn)
+    Hint(p, "Your threat on this enemy, in a group or with a pet: at 100% it turns to you.", RX, y(13) + 4, COLW, thOn)
+
     -- pet XP bar (hunter pets): under the pet frame, or free on the screen
     local petOnly = function() return scope == "pet" end
     Caption(p, "Pet XP bar", RX, y(7), petOnly)
@@ -1508,7 +1528,8 @@ local function Build()
     SegRow(p, "Sort by", RX, y(2), COLW, { { "GROUP", "Group" }, { "CLASS", "Class" }, { "ASSIGNEDROLE", "Role" }, { "NONE", "None" } }, "group.groupBy", function() return scope == "raid" end)
     InputRow(p, "Groups shown", RX, y(3), COLW, "group.groupFilter", function() return scope == "raid" end)
     SwitchRow(p, "Only in raids of 6+", RX, y(4), COLW, "group.raidOnly", function() return scope == "raid" end)
-    Hint(p, "Party frames hide in raids of 6+; raid frames take over. \"Groups shown\" is a list like 1,2,3,4,5.", RX, y(5) + 4, COLW, function() return scope ~= "boss" end)
+    Hint(p, "Turn it off to use the raid frames in a party of 5 too: they take the place of the party frames. \"Groups shown\" is a list like 1,2,3,4,5.", RX, y(5) + 4, COLW, function() return scope == "raid" end)
+    Hint(p, "Party frames hide in raids of 6+; raid frames take over. To use the raid frames in a party too: Raid card, Group tab, turn off \"Only in raids of 6+\".", RX, y(3) + 4, COLW, function() return scope == "party" end)
     Hint(p, "Boss frames appear during encounters. Use Test to see them.", RX, 0, COLW, function() return scope == "boss" end)
 
     -- ---------------- Combo points (player and target cards: both edit the player's combo points)
