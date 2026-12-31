@@ -1,4 +1,4 @@
-## Free Unit Frames 0.18.0 (not released yet)
+## Free Unit Frames 0.18.0
 
 - **Elite and rare marker**: works now. The dragon and the coloured outline never showed, on any frame. With the Free UI layout, the dragon sits on the free side of the frame instead of under the raid marker.
 - **Incoming heals and shields**: shown in the health bar, after the health: your heals, the heals of others, then shields. A bright line at the end of the bar means the shield is larger than the missing health. Bars tab of each frame: turn them off or change their colours.
